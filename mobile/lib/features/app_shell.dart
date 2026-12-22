@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/state/app_state.dart';
 import '../core/theme/app_theme.dart';
+import 'about/help_about_page.dart';
 import 'claims/claims_page.dart';
 import 'clubs/clubs_page.dart';
 import 'matches/matches_page.dart';
@@ -10,11 +11,14 @@ import 'profile/profile_page.dart';
 class AppShell extends StatelessWidget {
   const AppShell({super.key});
 
+  static const int helpTabIndex = 4;
+
   static const _pages = [
     MatchesPage(),
     ClubsPage(),
     ClaimsPage(),
     ProfilePage(),
+    HelpAboutPage(),
   ];
 
   @override
@@ -22,6 +26,8 @@ class AppShell extends StatelessWidget {
     final state = AppStateScope.of(context);
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final pendingCount = state.pendingClaimsCount;
+    final helpSelected = wide && state.tabIndex == helpTabIndex;
+    final effectivePageIndex = wide ? state.tabIndex : state.tabIndex.clamp(0, 3);
 
     if (state.isLocked) {
       return Scaffold(
@@ -128,7 +134,7 @@ class AppShell extends StatelessWidget {
             if (wide) ...[
               NavigationRail(
                 backgroundColor: AppTheme.obsidian,
-                selectedIndex: state.tabIndex,
+                selectedIndex: helpSelected ? null : state.tabIndex.clamp(0, 3),
                 onDestinationSelected: state.setTabIndex,
                 labelType: NavigationRailLabelType.all,
                 indicatorColor: AppTheme.activeTint,
@@ -172,6 +178,18 @@ class AppShell extends StatelessWidget {
                     ],
                   ),
                 ),
+                trailing: Expanded(
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: _HelpAboutRailItem(
+                        selected: helpSelected,
+                        onTap: () => state.setTabIndex(helpTabIndex),
+                      ),
+                    ),
+                  ),
+                ),
                 destinations: items
                     .map(
                       (e) => NavigationRailDestination(
@@ -185,7 +203,7 @@ class AppShell extends StatelessWidget {
               const VerticalDivider(width: 1, thickness: 1),
             ],
             Expanded(
-              child: IndexedStack(index: state.tabIndex, children: _pages),
+              child: IndexedStack(index: effectivePageIndex, children: _pages),
             ),
           ],
         ),
@@ -193,10 +211,65 @@ class AppShell extends StatelessWidget {
       bottomNavigationBar: wide
           ? null
           : NavigationBar(
-              selectedIndex: state.tabIndex,
+              selectedIndex: state.tabIndex.clamp(0, 3),
               onDestinationSelected: state.setTabIndex,
               destinations: items,
             ),
+    );
+  }
+}
+
+class _HelpAboutRailItem extends StatelessWidget {
+  const _HelpAboutRailItem({
+    required this.selected,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? AppTheme.emerald : AppTheme.muted;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Help & About',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 56,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: selected ? AppTheme.activeTint : Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(
+                  selected ? Icons.help_rounded : Icons.help_outline_rounded,
+                  color: fg,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Help & About',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: fg,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/core/services/app_info_service.dart';
+import 'package:mobile/core/state/app_state.dart';
+import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/utils/formatters.dart';
+import 'package:mobile/features/about/help_about_page.dart';
 import 'package:mobile/main.dart';
 
 void main() {
@@ -183,8 +187,145 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'Overflow on $tab at $size');
       }
+
+      if (size.width >= 900) {
+        await tester.tap(find.text('Help & About').last);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'Overflow on Help & About at $size');
+      } else {
+        // BottomNavigationBar remains strictly 4 tabs on narrow mobile
+        expect(find.byType(NavigationDestination), findsNWidgets(4));
+      }
     }
     addTearDown(tester.view.reset);
+  });
+
+  testWidgets('Desktop NavigationRail opens Help & About with all sections',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const GoZaMoApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationRail), findsOneWidget);
+    final helpNav = find.text('Help & About');
+    expect(helpNav, findsOneWidget);
+
+    await tester.tap(helpNav);
+    await tester.pumpAndSettle();
+
+    expect(find.text('GoZaMo (Goal Zap Monero)'), findsOneWidget);
+    expect(find.text('VERSION 1.0.0'), findsOneWidget);
+    expect(find.text('BUILD 1'), findsOneWidget);
+    expect(find.text('GitHub Issues'), findsOneWidget);
+    expect(find.text('@Adexbafo'), findsOneWidget);
+    expect(find.text('MIT LICENSE'), findsOneWidget);
+    expect(find.text('Weighted pool formula'), findsOneWidget);
+
+    // Open payout formula sheet
+    await tester.tap(find.text('Weighted pool formula'));
+    await tester.pumpAndSettle();
+    expect(find.text('Payouts & Fee Rules'), findsOneWidget);
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
+
+    // Preview feedback template and MIT license summary
+    await tester.ensureVisible(find.text('Preview issue template'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Preview issue template'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('### Environment'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Mobile Profile entry opens Help & About with back button',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const GoZaMoApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+
+    final helpEntry = find.text('Help & About');
+    await tester.scrollUntilVisible(
+      helpEntry,
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(helpEntry);
+    await tester.pumpAndSettle();
+
+    expect(find.text('GoZaMo (Goal Zap Monero)'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('SUPPORT'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsNothing);
+  });
+
+  testWidgets('Help & About update check handles loading, up-to-date, available, and error',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState();
+    await tester.pumpWidget(
+      AppStateScope(
+        state: state,
+        child: MaterialApp(
+          theme: AppTheme.dark,
+          home: Scaffold(
+            body: SafeArea(
+              child: HelpAboutPage(
+                updateService: MockUpdateService(
+                  delay: const Duration(milliseconds: 120),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Default scenario -> loading -> up to date
+    await tester.tap(find.text('Check for update'));
+    await tester.pump();
+    expect(find.text('Checking GitHub releases…'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pumpAndSettle();
+    expect(find.text('GoZaMo v1.0.0 is up to date'), findsOneWidget);
+
+    // Simulate update available
+    await tester.tap(find.byTooltip('Simulate update check state'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mock: Update available'));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Release v1.1.0 available'), findsOneWidget);
+
+    // Simulate offline / error
+    await tester.tap(find.byTooltip('Simulate update check state'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mock: Offline / error'));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pumpAndSettle();
+    expect(find.text('Update check failed'), findsOneWidget);
+    expect(find.text('Retry check'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   test('Formatter and validator unit checks', () {

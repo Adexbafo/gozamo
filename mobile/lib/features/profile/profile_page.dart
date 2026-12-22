@@ -5,6 +5,8 @@ import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/shared_widgets.dart';
+import '../about/help_about_page.dart';
+import '../app_shell.dart';
 import 'nostr_auth_sheets.dart';
 
 class ProfilePage extends StatelessWidget {
@@ -311,6 +313,43 @@ class ProfilePage extends StatelessWidget {
                           onTap: () => state.setLocked(true),
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'SUPPORT',
+                    style: TextStyle(
+                      fontSize: 11,
+                      letterSpacing: 1,
+                      color: AppTheme.muted,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(
+                        Icons.help_outline_rounded,
+                        color: AppTheme.emerald,
+                      ),
+                      title: const Text('Help & About'),
+                      subtitle: const Text(
+                        'Version, updates, payout rules, feedback & MIT license',
+                        style: TextStyle(color: AppTheme.muted),
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        if (MediaQuery.sizeOf(context).width >= 900) {
+                          state.setTabIndex(AppShell.helpTabIndex);
+                        } else {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  const HelpAboutPage(showBackButton: true),
+                            ),
+                          );
+                        }
+                      },
                     ),
                   ),
                 ],
