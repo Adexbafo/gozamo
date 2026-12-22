@@ -1,17 +1,20 @@
-# mobile
+# GoZaMo Mobile Prototype
 
-A new Flutter project.
+A dark-first Flutter prototype for the GoZaMo football prediction experience.
 
-## Getting Started
+## Run
 
-This project is a starting point for a Flutter application.
+```sh
+flutter pub get
+flutter run
+```
 
-A few resources to get you started if this is your first Flutter project:
+The app targets the existing Android, iOS, Linux, macOS, Windows, and web platform folders.
+It currently uses realistic mock repositories and does not contain backend or signer credentials.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Prototype areas
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- Matches: fixtures, live/settled filters, search, match detail, and prediction sheet
+- Clubs: supporter club discovery, chat feed, pinned predictions, and create-club sheet
+- Claims: active and settled predictions, payout breakdown, and Lightning/XMR claim sheet
+- Profile: signer switcher, Tor/relay privacy badges, backup, and sign-in stubs
