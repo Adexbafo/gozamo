@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../../core/models/models.dart';
 import '../../core/repositories/mock_repository.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/widgets/shared_widgets.dart';
+import 'prediction_sheet.dart';
 
 class MatchesPage extends StatefulWidget {
   const MatchesPage({super.key});
@@ -12,44 +15,82 @@ class MatchesPage extends StatefulWidget {
 }
 
 class _MatchesPageState extends State<MatchesPage> {
-  final repo = MockMatchRepository();
-  String tab = 'Upcoming';
-  String query = '';
+  final _repo = MockMatchRepository();
+  late final Future<List<MatchFixture>> _fixturesFuture;
+  final _searchController = TextEditingController();
+  String _tab = 'Upcoming';
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _fixturesFuture = _repo.getMatches();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearFilters() {
+    setState(() {
+      _query = '';
+      _searchController.clear();
+      _tab = 'All';
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 700;
     return FutureBuilder<List<MatchFixture>>(
-      future: repo.getMatches(),
+      future: _fixturesFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return const Center(child: Text('Unable to load fixtures'));
+          return const EmptyStateView(
+            icon: Icons.error_outline,
+            title: 'Unable to load fixtures',
+            subtitle: 'Check your relay connection and try again.',
+          );
         }
-        var matches = snapshot.data ?? [];
-        if (tab == 'Live') {
+        final allMatches = snapshot.data ?? [];
+        var matches = allMatches;
+        if (_tab == 'Live') {
           matches = matches.where((m) => m.status == MatchStatus.live).toList();
-        }
-        if (tab == 'Settled') {
+        } else if (_tab == 'Settled') {
           matches = matches
               .where((m) => m.status == MatchStatus.settled)
               .toList();
-        }
-        if (tab == 'Upcoming') {
+        } else if (_tab == 'Upcoming') {
           matches = matches
               .where((m) => m.status == MatchStatus.upcoming)
               .toList();
         }
-        if (query.isNotEmpty) {
+        if (_query.trim().isNotEmpty) {
+          final q = _query.trim().toLowerCase();
           matches = matches
               .where(
-                (m) => '${m.home} ${m.away} ${m.league}'.toLowerCase().contains(
-                  query.toLowerCase(),
-                ),
+                (m) =>
+                    '${m.home} ${m.away} ${m.homeCode} ${m.awayCode} ${m.league}'
+                        .toLowerCase()
+                        .contains(q),
               )
               .toList();
+        }
+
+        int countFor(String tab) {
+          if (tab == 'All') return allMatches.length;
+          return allMatches.where((m) {
+            return switch (tab) {
+              'Live' => m.status == MatchStatus.live,
+              'Settled' => m.status == MatchStatus.settled,
+              _ => m.status == MatchStatus.upcoming,
+            };
+          }).length;
         }
 
         return CustomScrollView(
@@ -69,43 +110,27 @@ class _MatchesPageState extends State<MatchesPage> {
                           ),
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF17251F),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: const Color(0xFF315744)),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.shield_outlined,
-                              size: 16,
-                              color: AppTheme.emerald,
-                            ),
-                            SizedBox(width: 6),
-                            Text(
-                              'Nostr + Tor',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppTheme.emerald,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      const SizedBox(width: 8),
+                      const PrivacyStatusPill(),
                     ],
                   ),
                   const SizedBox(height: 14),
                   TextField(
-                    onChanged: (value) => setState(() => query = value),
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
+                    controller: _searchController,
+                    onChanged: (value) => setState(() => _query = value),
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search),
                       hintText: 'Search teams or leagues',
+                      suffixIcon: _query.isNotEmpty
+                          ? IconButton(
+                              tooltip: 'Clear search',
+                              icon: const Icon(Icons.close, size: 18),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _query = '');
+                              },
+                            )
+                          : null,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -113,51 +138,50 @@ class _MatchesPageState extends State<MatchesPage> {
                     height: 38,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
-                      children: ['Upcoming', 'Live', 'Settled']
-                          .map(
-                            (label) => Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(label),
-                                selected: tab == label,
-                                onSelected: (_) => setState(() => tab = label),
-                                selectedColor: AppTheme.emerald,
-                                labelStyle: TextStyle(
-                                  color: tab == label
-                                      ? AppTheme.obsidian
-                                      : AppTheme.muted,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                side: BorderSide(
-                                  color: tab == label
-                                      ? AppTheme.emerald
-                                      : const Color(0xFF26343D),
-                                ),
-                              ),
+                      children: ['Upcoming', 'Live', 'Settled', 'All'].map((
+                        label,
+                      ) {
+                        final selected = _tab == label;
+                        final count = countFor(label);
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            showCheckmark: false,
+                            label: Text('$label ($count)'),
+                            selected: selected,
+                            onSelected: (_) => setState(() => _tab = label),
+                            selectedColor: AppTheme.emerald,
+                            labelStyle: TextStyle(
+                              color: selected
+                                  ? AppTheme.obsidian
+                                  : AppTheme.muted,
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: AppTheme.tabularFigures,
                             ),
-                          )
-                          .toList(),
+                            side: BorderSide(
+                              color: selected
+                                  ? AppTheme.emerald
+                                  : AppTheme.border,
+                            ),
+                          ),
+                        );
+                      }).toList(),
                     ),
                   ),
                 ],
               ),
             ),
             if (matches.isEmpty)
-              const SliverFillRemaining(
+              SliverFillRemaining(
                 hasScrollBody: false,
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.sports_soccer_outlined,
-                        size: 48,
-                        color: AppTheme.muted,
-                      ),
-                      SizedBox(height: 12),
-                      Text('No fixtures found'),
-                    ],
-                  ),
+                child: EmptyStateView(
+                  icon: Icons.sports_soccer_outlined,
+                  title: 'No matching fixtures',
+                  subtitle: _query.trim().isNotEmpty
+                      ? 'No fixtures matched "${_query.trim()}" in $_tab.'
+                      : 'There are no $_tab fixtures right now.',
+                  actionLabel: 'Show all fixtures',
+                  onAction: _clearFilters,
                 ),
               )
             else
@@ -165,8 +189,8 @@ class _MatchesPageState extends State<MatchesPage> {
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 sliver: SliverGrid(
                   gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: wide ? 420 : 700,
-                    mainAxisExtent: 178,
+                    maxCrossAxisExtent: wide ? 440 : 720,
+                    mainAxisExtent: 194,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
                   ),
@@ -186,7 +210,7 @@ class _MatchesPageState extends State<MatchesPage> {
   }
 
   void _openMatch(BuildContext context, MatchFixture match) {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -220,22 +244,27 @@ class _FixtureCard extends StatelessWidget {
               Row(
                 children: [
                   if (live) const _StatusDot(),
-                  Text(
-                    match.league.toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      letterSpacing: 0.8,
-                      color: AppTheme.muted,
-                      fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Text(
+                      match.league.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        letterSpacing: 0.8,
+                        color: AppTheme.muted,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   Text(
                     match.kickoff,
                     style: TextStyle(
                       fontSize: 12,
                       color: live ? AppTheme.amber : AppTheme.muted,
                       fontWeight: FontWeight.w700,
+                      fontFeatures: AppTheme.tabularFigures,
                     ),
                   ),
                 ],
@@ -246,25 +275,43 @@ class _FixtureCard extends StatelessWidget {
                   Expanded(
                     child: _Team(code: match.homeCode, name: match.home),
                   ),
-                  Column(
-                    children: [
-                      Text(
-                        match.score ?? '—',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      if (live)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Column(
+                      children: [
                         Text(
-                          "${match.liveMinute}'",
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppTheme.amber,
+                          match.score ?? 'vs',
+                          style: TextStyle(
+                            fontSize: match.score != null ? 20 : 14,
+                            fontWeight: FontWeight.w900,
+                            color: match.score != null
+                                ? const Color(0xFFF2F7F5)
+                                : AppTheme.muted,
+                            fontFeatures: AppTheme.tabularFigures,
                           ),
                         ),
-                    ],
+                        if (live && match.liveMinute != null)
+                          Text(
+                            "${match.liveMinute}'",
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.amber,
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: AppTheme.tabularFigures,
+                            ),
+                          )
+                        else if (!settled && match.countdown != null)
+                          Text(
+                            match.countdown!,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: AppTheme.emerald,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: AppTheme.tabularFigures,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                   Expanded(
                     child: _Team(
@@ -278,22 +325,45 @@ class _FixtureCard extends StatelessWidget {
               const Spacer(),
               Row(
                 children: [
-                  _Pill(
-                    icon: Icons.trending_up,
-                    text: '${match.weight.toStringAsFixed(2)}× weight',
-                  ),
-                  const SizedBox(width: 8),
-                  _Pill(
-                    icon: Icons.people_outline,
-                    text: '${match.predictionCount} picks',
-                  ),
-                  const Spacer(),
-                  if (!settled)
-                    const Icon(
-                      Icons.arrow_forward_ios,
-                      size: 14,
-                      color: AppTheme.muted,
+                  Expanded(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        MetricPill(
+                          icon: Icons.trending_up,
+                          text: '${formatMultiplier(match.weight)} wt',
+                        ),
+                        MetricPill(
+                          icon: Icons.people_outline,
+                          text: formatInt(match.predictionCount),
+                        ),
+                        if (settled && match.winningSide != null)
+                          MetricPill(
+                            icon: Icons.check_circle_outline,
+                            text: '${match.winningSide!.label} won',
+                            color: AppTheme.emerald,
+                            background: AppTheme.activeTint,
+                          )
+                        else if (match.effectiveEarlyBonusPct > 0)
+                          MetricPill(
+                            icon: Icons.bolt,
+                            text: formatPercent(
+                              match.effectiveEarlyBonusPct,
+                              signed: true,
+                            ),
+                            color: AppTheme.emerald,
+                            background: AppTheme.activeTint,
+                          ),
+                      ],
                     ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    settled ? Icons.info_outline : Icons.arrow_forward_ios,
+                    size: settled ? 16 : 14,
+                    color: settled ? AppTheme.muted : AppTheme.emerald,
+                  ),
                 ],
               ),
             ],
@@ -324,7 +394,7 @@ class _Team extends StatelessWidget {
             textAlign: right ? TextAlign.right : TextAlign.left,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w700),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
           ),
         ),
         if (right) const SizedBox(width: 8),
@@ -339,40 +409,15 @@ class _Badge extends StatelessWidget {
   final String code;
   @override
   Widget build(BuildContext context) => CircleAvatar(
-    radius: 20,
-    backgroundColor: const Color(0xFF26343D),
+    radius: 18,
+    backgroundColor: AppTheme.border,
     child: Text(
       code,
-      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900),
-    ),
-  );
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill({required this.icon, required this.text});
-  final IconData icon;
-  final String text;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-    decoration: BoxDecoration(
-      color: const Color(0xFF0D151A),
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 13, color: AppTheme.muted),
-        const SizedBox(width: 4),
-        Text(
-          text,
-          style: const TextStyle(
-            fontSize: 11,
-            color: AppTheme.muted,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
+      style: const TextStyle(
+        fontSize: 10,
+        fontWeight: FontWeight.w900,
+        color: Color(0xFFF2F7F5),
+      ),
     ),
   );
 }
@@ -385,242 +430,6 @@ class _StatusDot extends StatelessWidget {
     child: DecoratedBox(
       decoration: BoxDecoration(color: AppTheme.amber, shape: BoxShape.circle),
       child: SizedBox(width: 7, height: 7),
-    ),
-  );
-}
-
-class MatchPredictionSheet extends StatefulWidget {
-  const MatchPredictionSheet({super.key, required this.match});
-  final MatchFixture match;
-
-  @override
-  State<MatchPredictionSheet> createState() => _MatchPredictionSheetState();
-}
-
-class _MatchPredictionSheetState extends State<MatchPredictionSheet> {
-  PredictionSide side = PredictionSide.home;
-  int sats = 2400;
-  bool xmr = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final fee = (sats * 0.07).round();
-    sats = sats.clamp(widget.match.minSats, widget.match.maxSats);
-    return DraggableScrollableSheet(
-      initialChildSize: 0.92,
-      minChildSize: 0.55,
-      maxChildSize: 0.96,
-      expand: false,
-      builder: (_, controller) => SingleChildScrollView(
-        controller: controller,
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.muted,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              widget.match.league,
-              style: const TextStyle(color: AppTheme.muted),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${widget.match.home} vs ${widget.match.away}',
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                _Pill(
-                  icon: Icons.trending_up,
-                  text:
-                      '${widget.match.weight.toStringAsFixed(2)}× match weight',
-                ),
-                const SizedBox(width: 8),
-                const _Pill(icon: Icons.bolt, text: '+12% early bird'),
-              ],
-            ),
-            const SizedBox(height: 22),
-            const Text(
-              'Your prediction',
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                _Choice(
-                  'Home',
-                  PredictionSide.home,
-                  side == PredictionSide.home,
-                  () => setState(() => side = PredictionSide.home),
-                ),
-                _Choice(
-                  'Draw',
-                  PredictionSide.draw,
-                  side == PredictionSide.draw,
-                  () => setState(() => side = PredictionSide.draw),
-                ),
-                _Choice(
-                  'Away',
-                  PredictionSide.away,
-                  side == PredictionSide.away,
-                  () => setState(() => side = PredictionSide.away),
-                ),
-              ],
-            ),
-            const SizedBox(height: 22),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Prediction pool',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ),
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Sats')),
-                    ButtonSegment(value: true, label: Text('XMR')),
-                  ],
-                  selected: {xmr},
-                  onSelectionChanged: (v) => setState(() => xmr = v.first),
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              xmr ? '${(sats / 2.9e6).toStringAsFixed(6)} XMR' : '$sats sats',
-              style: const TextStyle(
-                fontSize: 30,
-                fontWeight: FontWeight.w900,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
-            Slider(
-              value: sats.toDouble(),
-              min: widget.match.minSats.toDouble(),
-              max: widget.match.maxSats.toDouble(),
-              divisions: ((widget.match.maxSats - widget.match.minSats) ~/ 100),
-              onChanged: (v) => setState(() => sats = v.round()),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '${widget.match.minSats} min',
-                  style: const TextStyle(color: AppTheme.muted, fontSize: 12),
-                ),
-                Text(
-                  '${widget.match.maxSats} max',
-                  style: const TextStyle(color: AppTheme.muted, fontSize: 12),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0D151A),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF26343D)),
-              ),
-              child: Column(
-                children: [
-                  _BreakdownRow('Pool stake', '$sats sats'),
-                  _BreakdownRow('Maintenance fee (7%)', '-$fee sats'),
-                  const Divider(height: 20),
-                  const _BreakdownRow('Est. entry weight', '1.24×'),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Prediction confirmed (prototype)'),
-                    ),
-                  );
-                },
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-                child: const Text('Confirm prediction'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Choice extends StatelessWidget {
-  const _Choice(this.label, this.side, this.selected, this.onTap);
-  final String label;
-  final PredictionSide side;
-  final bool selected;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Expanded(
-    child: Padding(
-      padding: EdgeInsets.only(right: side == PredictionSide.away ? 0 : 8),
-      child: OutlinedButton(
-        onPressed: onTap,
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          backgroundColor: selected ? const Color(0xFF173125) : null,
-          side: BorderSide(
-            color: selected ? AppTheme.emerald : const Color(0xFF26343D),
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selected ? AppTheme.emerald : AppTheme.muted,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _BreakdownRow extends StatelessWidget {
-  const _BreakdownRow(this.label, this.value);
-  final String label, value;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(label, style: const TextStyle(color: AppTheme.muted)),
-        ),
-        Text(
-          value,
-          style: const TextStyle(
-            fontWeight: FontWeight.w800,
-            fontFeatures: [FontFeature.tabularFigures()],
-          ),
-        ),
-      ],
     ),
   );
 }
