@@ -350,6 +350,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('GoZaMo (Goal Zap Monero)'), findsOneWidget);
+    expect(find.text('MOCK API'), findsOneWidget);
     expect(find.text('VERSION 1.0.0'), findsOneWidget);
     expect(find.text('BUILD 1'), findsOneWidget);
     expect(find.text('GitHub Issues'), findsOneWidget);

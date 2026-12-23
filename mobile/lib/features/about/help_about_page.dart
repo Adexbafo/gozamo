@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/config/api_config.dart';
 import '../../core/services/app_info_service.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
@@ -10,7 +11,7 @@ import '../../core/widgets/shared_widgets.dart';
 class HelpAboutPage extends StatefulWidget {
   const HelpAboutPage({
     super.key,
-    this.appInfoService = const FallbackAppInfoService(),
+    this.appInfoService = const PackageAppInfoService(),
     this.updateService,
     this.showBackButton = false,
   });
@@ -161,6 +162,54 @@ class _HelpAboutPageState extends State<HelpAboutPage> {
                     ],
                   ),
                   const SizedBox(height: 14),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: ApiConfig.useMockApi
+                            ? AppTheme.amber.withValues(alpha: 0.10)
+                            : AppTheme.emerald.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: ApiConfig.useMockApi
+                              ? AppTheme.amber.withValues(alpha: 0.45)
+                              : AppTheme.emerald.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            ApiConfig.useMockApi
+                                ? Icons.science_outlined
+                                : Icons.cloud_outlined,
+                            size: 14,
+                            color: ApiConfig.useMockApi
+                                ? AppTheme.amber
+                                : AppTheme.emerald,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            ApiConfig.useMockApi
+                                ? 'MOCK API'
+                                : 'LIVE API · ${ApiConfig.baseUrl}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: ApiConfig.useMockApi
+                                  ? AppTheme.amber
+                                  : AppTheme.emerald,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   _AppIdentityCard(
                     info: info,
                     onCopyVersion: () => copyWithFeedback(

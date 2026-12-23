@@ -66,126 +66,147 @@ class _ClaimsPageState extends State<ClaimsPage> {
       _ => claims.length,
     };
 
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-          sliver: SliverList.list(
-            children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Claims & Wallet',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
+    return RefreshIndicator(
+      onRefresh: state.retryClaims,
+      child: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            sliver: SliverList.list(
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Claims & Wallet',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  const PrivacyStatusPill(),
-                ],
-              ),
-              const SizedBox(height: 14),
-              _WalletCard(
-                pending: pending,
-                claimed: claimed,
-                active: active,
-                onClaimAll: pending.isEmpty
-                    ? null
-                    : () =>
-                          showClaimPayoutSheet(context, pendingClaims: pending),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 38,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: ['All', 'Pending', 'Claimed', 'Active', 'Lost'].map(
-                    (label) {
-                      final selected = _filter == label;
-                      final count = countFor(label);
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          showCheckmark: false,
-                          selected: selected,
-                          onSelected: (_) => setState(() => _filter = label),
-                          selectedColor: AppTheme.emerald,
-                          label: Text('$label ($count)'),
-                          labelStyle: TextStyle(
-                            color: selected
-                                ? AppTheme.obsidian
-                                : AppTheme.muted,
-                            fontWeight: FontWeight.w800,
-                            fontFeatures: AppTheme.tabularFigures,
-                          ),
-                          side: BorderSide(
-                            color: selected
-                                ? AppTheme.emerald
-                                : AppTheme.border,
-                          ),
-                        ),
-                      );
-                    },
-                  ).toList(),
+                    const SizedBox(width: 8),
+                    const PrivacyStatusPill(),
+                  ],
                 ),
-              ),
-            ],
-          ),
-        ),
-        if (filtered.isEmpty)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: EmptyStateView(
-              icon: switch (_filter) {
-                'Pending' => Icons.hourglass_empty_rounded,
-                'Claimed' => Icons.verified_outlined,
-                'Active' => Icons.sports_soccer_outlined,
-                'Lost' => Icons.sentiment_neutral_outlined,
-                _ => Icons.account_balance_wallet_outlined,
-              },
-              title: switch (_filter) {
-                'Pending' => 'No pending claims',
-                'Claimed' => 'No claimed payouts yet',
-                'Active' => 'No active predictions',
-                'Lost' => 'No settled losses',
-                _ => 'No predictions yet',
-              },
-              subtitle: switch (_filter) {
-                'Pending' =>
-                  'Winning predictions appear here once a match settles.',
-                'Claimed' => 'Completed Lightning and Monero payouts show up here with receipts.',
-                'Active' => 'Pick an upcoming or live fixture to place a weighted prediction.',
-                _ => 'Your prediction history will show here.',
-              },
-              actionLabel: _filter == 'Active'
-                  ? 'Browse matches'
-                  : 'Show all claims',
-              onAction: () {
-                if (_filter == 'Active') {
-                  state.setTabIndex(0);
-                } else {
-                  setState(() => _filter = 'All');
-                }
-              },
-            ),
-          )
-        else
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-            sliver: wide
-                ? SliverGrid(
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 560,
-                          mainAxisExtent: 264,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
+                const SizedBox(height: 14),
+                _WalletCard(
+                  pending: pending,
+                  claimed: claimed,
+                  active: active,
+                  onClaimAll: pending.isEmpty
+                      ? null
+                      : () => showClaimPayoutSheet(
+                          context,
+                          pendingClaims: pending,
                         ),
-                    delegate: SliverChildBuilderDelegate(
-                      (_, i) => _ClaimCard(
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 38,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: ['All', 'Pending', 'Claimed', 'Active', 'Lost']
+                        .map((label) {
+                          final selected = _filter == label;
+                          final count = countFor(label);
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              showCheckmark: false,
+                              selected: selected,
+                              onSelected: (_) =>
+                                  setState(() => _filter = label),
+                              selectedColor: AppTheme.emerald,
+                              label: Text('$label ($count)'),
+                              labelStyle: TextStyle(
+                                color: selected
+                                    ? AppTheme.obsidian
+                                    : AppTheme.muted,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: AppTheme.tabularFigures,
+                              ),
+                              side: BorderSide(
+                                color: selected
+                                    ? AppTheme.emerald
+                                    : AppTheme.border,
+                              ),
+                            ),
+                          );
+                        })
+                        .toList(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (filtered.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyStateView(
+                icon: switch (_filter) {
+                  'Pending' => Icons.hourglass_empty_rounded,
+                  'Claimed' => Icons.verified_outlined,
+                  'Active' => Icons.sports_soccer_outlined,
+                  'Lost' => Icons.sentiment_neutral_outlined,
+                  _ => Icons.account_balance_wallet_outlined,
+                },
+                title: switch (_filter) {
+                  'Pending' => 'No pending claims',
+                  'Claimed' => 'No claimed payouts yet',
+                  'Active' => 'No active predictions',
+                  'Lost' => 'No settled losses',
+                  _ => 'No predictions yet',
+                },
+                subtitle: switch (_filter) {
+                  'Pending' =>
+                    'Winning predictions appear here once a match settles.',
+                  'Claimed' => 'Completed Lightning and Monero payouts show up here with receipts.',
+                  'Active' => 'Pick an upcoming or live fixture to place a weighted prediction.',
+                  _ => 'Your prediction history will show here.',
+                },
+                actionLabel: _filter == 'Active'
+                    ? 'Browse matches'
+                    : 'Show all claims',
+                onAction: () {
+                  if (_filter == 'Active') {
+                    state.setTabIndex(0);
+                  } else {
+                    setState(() => _filter = 'All');
+                  }
+                },
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+              sliver: wide
+                  ? SliverGrid(
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 560,
+                            mainAxisExtent: 264,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                          ),
+                      delegate: SliverChildBuilderDelegate(
+                        (_, i) => _ClaimCard(
+                          claim: filtered[i],
+                          onTap: filtered[i].status.isWon
+                              ? () => showClaimPayoutSheet(
+                                  context,
+                                  claim: filtered[i],
+                                  pendingClaims: pending,
+                                )
+                              : null,
+                        ),
+                        childCount: filtered.length,
+                      ),
+                    )
+                  : SliverList.separated(
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (_, i) => _ClaimCard(
                         claim: filtered[i],
                         onTap: filtered[i].status.isWon
                             ? () => showClaimPayoutSheet(
@@ -195,25 +216,10 @@ class _ClaimsPageState extends State<ClaimsPage> {
                               )
                             : null,
                       ),
-                      childCount: filtered.length,
                     ),
-                  )
-                : SliverList.separated(
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (_, i) => _ClaimCard(
-                      claim: filtered[i],
-                      onTap: filtered[i].status.isWon
-                          ? () => showClaimPayoutSheet(
-                              context,
-                              claim: filtered[i],
-                              pendingClaims: pending,
-                            )
-                          : null,
-                    ),
-                  ),
-          ),
-      ],
+            ),
+        ],
+      ),
     );
   }
 }

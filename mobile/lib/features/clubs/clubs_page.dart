@@ -322,11 +322,14 @@ class _ClubsPageState extends State<ClubsPage> {
                                   });
                                 },
                               )
-                            : _ClubList(
-                                clubs: filtered,
-                                selectedId: activeClub?.id,
-                                onSelect: (c) =>
-                                    setState(() => _selectedId = c.id),
+                            : RefreshIndicator(
+                                onRefresh: _loadClubs,
+                                child: _ClubList(
+                                  clubs: filtered,
+                                  selectedId: activeClub?.id,
+                                  onSelect: (c) =>
+                                      setState(() => _selectedId = c.id),
+                                ),
                               ),
                       ),
                       const SizedBox(width: 16),
@@ -377,13 +380,16 @@ class _ClubsPageState extends State<ClubsPage> {
                       });
                     },
                   )
-                : _ClubList(
-                    clubs: filtered,
-                    selectedId: activeClub?.id,
-                    onSelect: (c) => setState(() {
-                      _selectedId = c.id;
-                      _mobileChatOpen = true;
-                    }),
+                : RefreshIndicator(
+                    onRefresh: _loadClubs,
+                    child: _ClubList(
+                      clubs: filtered,
+                      selectedId: activeClub?.id,
+                      onSelect: (c) => setState(() {
+                        _selectedId = c.id;
+                        _mobileChatOpen = true;
+                      }),
+                    ),
                   ),
           ),
         ],

@@ -32,9 +32,11 @@ class _MatchesPageState extends State<MatchesPage> {
   }
 
   Future<void> _retry() async {
+    final future = AppStateScope.of(context).repository.getMatches();
     setState(() {
-      _fixturesFuture = AppStateScope.of(context).repository.getMatches();
+      _fixturesFuture = future;
     });
+    await future;
   }
 
   @override
@@ -105,117 +107,120 @@ class _MatchesPageState extends State<MatchesPage> {
           }).length;
         }
 
-        return CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-              sliver: SliverList.list(
-                children: [
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'Matches',
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
+        return RefreshIndicator(
+          onRefresh: _retry,
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                sliver: SliverList.list(
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Matches',
+                            style: TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
+                        const PrivacyStatusPill(),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _searchController,
+                      onChanged: (value) => setState(() => _query = value),
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search),
+                        hintText: 'Search teams or leagues',
+                        suffixIcon: _query.isNotEmpty
+                            ? IconButton(
+                                tooltip: 'Clear search',
+                                icon: const Icon(Icons.close, size: 18),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _query = '');
+                                },
+                              )
+                            : null,
                       ),
-                      const SizedBox(width: 8),
-                      const PrivacyStatusPill(),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _searchController,
-                    onChanged: (value) => setState(() => _query = value),
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search),
-                      hintText: 'Search teams or leagues',
-                      suffixIcon: _query.isNotEmpty
-                          ? IconButton(
-                              tooltip: 'Clear search',
-                              icon: const Icon(Icons.close, size: 18),
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _query = '');
-                              },
-                            )
-                          : null,
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 38,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: ['Upcoming', 'Live', 'Settled', 'All'].map((
-                        label,
-                      ) {
-                        final selected = _tab == label;
-                        final count = countFor(label);
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            showCheckmark: false,
-                            label: Text('$label ($count)'),
-                            selected: selected,
-                            onSelected: (_) => setState(() => _tab = label),
-                            selectedColor: AppTheme.emerald,
-                            labelStyle: TextStyle(
-                              color: selected
-                                  ? AppTheme.obsidian
-                                  : AppTheme.muted,
-                              fontWeight: FontWeight.w800,
-                              fontFeatures: AppTheme.tabularFigures,
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 38,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: ['Upcoming', 'Live', 'Settled', 'All'].map((
+                          label,
+                        ) {
+                          final selected = _tab == label;
+                          final count = countFor(label);
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              showCheckmark: false,
+                              label: Text('$label ($count)'),
+                              selected: selected,
+                              onSelected: (_) => setState(() => _tab = label),
+                              selectedColor: AppTheme.emerald,
+                              labelStyle: TextStyle(
+                                color: selected
+                                    ? AppTheme.obsidian
+                                    : AppTheme.muted,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: AppTheme.tabularFigures,
+                              ),
+                              side: BorderSide(
+                                color: selected
+                                    ? AppTheme.emerald
+                                    : AppTheme.border,
+                              ),
                             ),
-                            side: BorderSide(
-                              color: selected
-                                  ? AppTheme.emerald
-                                  : AppTheme.border,
-                            ),
-                          ),
-                        );
-                      }).toList(),
+                          );
+                        }).toList(),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            if (matches.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: EmptyStateView(
-                  icon: Icons.sports_soccer_outlined,
-                  title: 'No matching fixtures',
-                  subtitle: _query.trim().isNotEmpty
-                      ? 'No fixtures matched "${_query.trim()}" in $_tab.'
-                      : 'There are no $_tab fixtures right now.',
-                  actionLabel: 'Show all fixtures',
-                  onAction: _clearFilters,
-                ),
-              )
-            else
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                sliver: SliverGrid(
-                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: wide ? 440 : 720,
-                    mainAxisExtent: 194,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                  ),
-                  delegate: SliverChildBuilderDelegate(
-                    (context, i) => _FixtureCard(
-                      match: matches[i],
-                      onTap: () => _openMatch(context, matches[i]),
-                    ),
-                    childCount: matches.length,
-                  ),
+                  ],
                 ),
               ),
-          ],
+              if (matches.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: EmptyStateView(
+                    icon: Icons.sports_soccer_outlined,
+                    title: 'No matching fixtures',
+                    subtitle: _query.trim().isNotEmpty
+                        ? 'No fixtures matched "${_query.trim()}" in $_tab.'
+                        : 'There are no $_tab fixtures right now.',
+                    actionLabel: 'Show all fixtures',
+                    onAction: _clearFilters,
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                  sliver: SliverGrid(
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: wide ? 440 : 720,
+                      mainAxisExtent: 194,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, i) => _FixtureCard(
+                        match: matches[i],
+                        onTap: () => _openMatch(context, matches[i]),
+                      ),
+                      childCount: matches.length,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         );
       },
     );

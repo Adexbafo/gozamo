@@ -1,6 +1,8 @@
 import '../models/models.dart';
 import '../utils/formatters.dart';
 
+import 'package:package_info_plus/package_info_plus.dart';
+
 /// Repository links for GoZaMo.
 const String kRepoOwner = 'Adexbafo';
 const String kRepoName = 'gozamo';
@@ -11,8 +13,7 @@ const String kReleasesUrl = '$kRepoUrl/releases';
 const String kLatestReleaseApiUrl =
     'https://api.github.com/repos/$kRepoOwner/$kRepoName/releases/latest';
 
-/// Fallback values kept in sync with `pubspec.yaml` (`version: 1.0.0+1`)
-/// until `package_info_plus` is added and wired to platform metadata.
+/// Fallback values kept in sync with `pubspec.yaml` (`version: 1.0.0+1`).
 const String kFallbackVersion = '1.0.0';
 const String kFallbackBuildNumber = '1';
 
@@ -39,8 +40,7 @@ abstract class AppInfoService {
   Future<AppInfo> getAppInfo();
 }
 
-/// Graceful fallback implementation used when `package_info_plus` is not
-/// bundled yet. Swap this for a `PackageInfo.fromPlatform()` wrapper later.
+/// Graceful fallback implementation used when platform metadata is unavailable.
 class FallbackAppInfoService implements AppInfoService {
   const FallbackAppInfoService({
     this.fallback = const AppInfo(
@@ -56,6 +56,29 @@ class FallbackAppInfoService implements AppInfoService {
 
   @override
   Future<AppInfo> getAppInfo() async => fallback;
+}
+
+/// Reads real platform metadata, falling back safely if it cannot be loaded.
+class PackageAppInfoService implements AppInfoService {
+  const PackageAppInfoService({this.fallback = const FallbackAppInfoService()});
+
+  final FallbackAppInfoService fallback;
+
+  @override
+  Future<AppInfo> getAppInfo() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      return AppInfo(
+        appName: info.appName,
+        version: info.version,
+        buildNumber: info.buildNumber,
+        packageName: info.packageName,
+        fromPlatform: true,
+      );
+    } catch (_) {
+      return fallback.getAppInfo();
+    }
+  }
 }
 
 enum UpdateStatus { idle, loading, upToDate, updateAvailable, error }
