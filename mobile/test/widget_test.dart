@@ -8,6 +8,7 @@ import 'package:mobile/core/repositories/mock_repository.dart';
 import 'package:mobile/core/state/app_state.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/utils/formatters.dart';
+import 'package:mobile/core/widgets/shared_widgets.dart';
 import 'package:mobile/features/about/help_about_page.dart';
 import 'package:mobile/main.dart';
 
@@ -19,6 +20,43 @@ class UnauthorizedClaimsRepository extends MockGozamoRepository {
 }
 
 void main() {
+  testWidgets('Amber signer tile is labelled and disabled off Android', (
+    tester,
+  ) async {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    for (final platform in [
+      TargetPlatform.linux,
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+      TargetPlatform.iOS,
+    ]) {
+      debugDefaultTargetPlatformOverride = platform;
+      var tapped = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          home: Scaffold(
+            body: SignerModeTile(
+              mode: SignerMode.amber,
+              active: false,
+              onTap: () => tapped = true,
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        find.text('External signer · Android only · use Local key or nbunker'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byType(InkWell));
+      await tester.pump();
+      expect(tapped, isFalse);
+    }
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   testWidgets(
     'Sign In sheet opens from Profile without inherited scope errors',
     (tester) async {

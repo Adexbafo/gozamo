@@ -423,7 +423,13 @@ class _SignInSheetState extends State<_SignInSheet> {
     final signerMode =
         AppStateScope.maybeOf(context)?.signerMode ?? SignerMode.local;
     if (_mode != signerMode) {
-      setState(() => _mode = signerMode);
+      setState(() {
+        _mode =
+            signerMode == SignerMode.amber &&
+                defaultTargetPlatform != TargetPlatform.android
+            ? SignerMode.local
+            : signerMode;
+      });
     }
   }
 
@@ -537,7 +543,11 @@ class _SignInSheetState extends State<_SignInSheet> {
                 ),
               ],
               selected: {_mode},
-              onSelectionChanged: (v) => setState(() => _mode = v.first),
+              onSelectionChanged: (v) {
+                final next = v.first;
+                if (next == SignerMode.amber && !amberSupported) return;
+                setState(() => _mode = next);
+              },
               showSelectedIcon: false,
             ),
           ),

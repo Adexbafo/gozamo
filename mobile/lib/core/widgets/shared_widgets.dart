@@ -250,7 +250,7 @@ class SignerModeTile extends StatelessWidget {
         mode != SignerMode.amber ||
         defaultTargetPlatform == TargetPlatform.android;
     final detail = !amberSupported
-        ? 'Android only · use Local key or nbunker'
+        ? 'External signer · Android only · use Local key or nbunker'
         : mode.detail;
     return Card(
       color: active ? AppTheme.activeTint : AppTheme.surface,

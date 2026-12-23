@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/models.dart';
 import '../config/api_config.dart';
@@ -110,6 +111,10 @@ class AppState extends ChangeNotifier {
   }
 
   void setSignerMode(SignerMode mode) {
+    if (mode == SignerMode.amber &&
+        defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
     if (_signerMode == mode) return;
     _signerMode = mode;
     notifyListeners();
