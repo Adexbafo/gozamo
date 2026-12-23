@@ -75,4 +75,61 @@ class SettlementClaimFeatureTest extends TestCase
             'destination' => 'invalid',
         ])->assertUnprocessable();
     }
+
+    public function test_withdraw_rejects_empty_malformed_and_unsupported_destination_inputs(): void
+    {
+        $fixture = Fixture::create([
+            'league' => 'Test', 'home_team' => 'Home', 'away_team' => 'Away',
+            'home_code' => 'HOM', 'away_code' => 'AWA', 'kickoff_at' => now()->subHour(),
+            'status' => 'settled', 'min_sats' => 500, 'max_sats' => 5000,
+            'fee_bps' => 700, 'base_weight' => 1.0, 'early_bonus_pct' => 10,
+        ]);
+        $user = User::create(['pubkey' => str_repeat('2', 64)]);
+        $prediction = $user->predictions()->create([
+            'fixture_id' => $fixture->id, 'side' => 'home', 'rail' => 'sats', 'stake_sats' => 1000,
+            'fee_bps' => 700, 'fee_sats' => 70, 'net_pool_sats' => 930,
+            'match_weight' => 1.0, 'early_bonus_pct' => 10, 'effective_weight' => 1.1,
+            'payment_status' => 'won', 'claim_status' => 'pending_claim', 'payout_sats' => 1395,
+        ]);
+        Sanctum::actingAs($user);
+
+        $this->postJson("/api/v1/claims/{$prediction->id}/withdraw", [
+            'rail' => 'sats',
+            'destination' => '',
+        ])->assertUnprocessable();
+
+        $this->postJson("/api/v1/claims/{$prediction->id}/withdraw", [
+            'rail' => 'sats',
+            'destination' => 'not-a-lightning-invoice',
+        ])->assertUnprocessable();
+
+        $this->postJson("/api/v1/claims/{$prediction->id}/withdraw", [
+            'rail' => 'bitcoin',
+            'destination' => 'lnbc100n1mockvalid',
+        ])->assertUnprocessable();
+    }
+
+    public function test_withdraw_rejects_claim_owned_by_another_user(): void
+    {
+        $fixture = Fixture::create([
+            'league' => 'Test', 'home_team' => 'Home', 'away_team' => 'Away',
+            'home_code' => 'HOM', 'away_code' => 'AWA', 'kickoff_at' => now()->subHour(),
+            'status' => 'settled', 'min_sats' => 500, 'max_sats' => 5000,
+            'fee_bps' => 700, 'base_weight' => 1.0, 'early_bonus_pct' => 10,
+        ]);
+        $owner = User::create(['pubkey' => str_repeat('3', 64)]);
+        $other = User::create(['pubkey' => str_repeat('4', 64)]);
+        $prediction = $owner->predictions()->create([
+            'fixture_id' => $fixture->id, 'side' => 'home', 'rail' => 'sats', 'stake_sats' => 1000,
+            'fee_bps' => 700, 'fee_sats' => 70, 'net_pool_sats' => 930,
+            'match_weight' => 1.0, 'early_bonus_pct' => 10, 'effective_weight' => 1.1,
+            'payment_status' => 'won', 'claim_status' => 'pending_claim', 'payout_sats' => 1395,
+        ]);
+        Sanctum::actingAs($other);
+
+        $this->postJson("/api/v1/claims/{$prediction->id}/withdraw", [
+            'rail' => 'sats',
+            'destination' => 'lnbc100n1mockvalid',
+        ])->assertNotFound();
+    }
 }

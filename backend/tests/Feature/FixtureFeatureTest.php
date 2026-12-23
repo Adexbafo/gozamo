@@ -21,6 +21,36 @@ class FixtureFeatureTest extends TestCase
             ->assertJsonPath('fixtures.0.status', 'live');
     }
 
+    public function test_fixture_status_filter_returns_only_matching_status(): void
+    {
+        Fixture::create($this->fixtureAttributes(['status' => 'upcoming', 'home_team' => 'Arsenal']));
+        Fixture::create($this->fixtureAttributes(['status' => 'live', 'home_team' => 'Chelsea']));
+        Fixture::create($this->fixtureAttributes(['status' => 'settled', 'home_team' => 'Liverpool']));
+
+        $this->getJson('/api/v1/fixtures?status=live')
+            ->assertOk()
+            ->assertJsonCount(1, 'fixtures')
+            ->assertJsonPath('fixtures.0.status', 'live')
+            ->assertJsonPath('fixtures.0.home_team', 'Chelsea');
+    }
+
+    public function test_fixture_search_filter_matches_team_or_league(): void
+    {
+        Fixture::create($this->fixtureAttributes(['league' => 'Premier League', 'home_team' => 'Arsenal']));
+        Fixture::create($this->fixtureAttributes(['league' => 'La Liga', 'home_team' => 'Barcelona']));
+        Fixture::create($this->fixtureAttributes(['league' => 'Bundesliga', 'away_team' => 'Dortmund']));
+
+        $this->getJson('/api/v1/fixtures?search=Dortmund')
+            ->assertOk()
+            ->assertJsonCount(1, 'fixtures')
+            ->assertJsonPath('fixtures.0.away_team', 'Dortmund');
+
+        $this->getJson('/api/v1/fixtures?search=Premier')
+            ->assertOk()
+            ->assertJsonCount(1, 'fixtures')
+            ->assertJsonPath('fixtures.0.league', 'Premier League');
+    }
+
     private function fixtureAttributes(array $overrides = []): array
     {
         return array_merge([
