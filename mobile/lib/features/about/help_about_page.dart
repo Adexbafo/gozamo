@@ -417,15 +417,14 @@ class _AppIdentityCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              const CircleAvatar(
+              CircleAvatar(
                 radius: 26,
                 backgroundColor: AppTheme.emerald,
-                child: Text(
-                  'GZ',
-                  style: TextStyle(
-                    color: AppTheme.obsidian,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 17,
+                child: Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Image.asset(
+                    'assets/branding/gozamo_logo.png',
+                    fit: BoxFit.contain,
                   ),
                 ),
               ),

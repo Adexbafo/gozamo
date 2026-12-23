@@ -152,19 +152,18 @@ class AppShell extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   fontSize: 12,
                 ),
-                leading: const Padding(
+                leading: Padding(
                   padding: EdgeInsets.only(top: 12, bottom: 24),
                   child: Column(
                     children: [
                       CircleAvatar(
                         radius: 20,
                         backgroundColor: AppTheme.emerald,
-                        child: Text(
-                          'GZ',
-                          style: TextStyle(
-                            color: AppTheme.obsidian,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 13,
+                        child: Padding(
+                          padding: const EdgeInsets.all(3),
+                          child: Image.asset(
+                            'assets/branding/gozamo_logo.png',
+                            fit: BoxFit.contain,
                           ),
                         ),
                       ),
