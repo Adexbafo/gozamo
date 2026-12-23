@@ -23,6 +23,7 @@ class _MatchPredictionSheetState extends State<MatchPredictionSheet> {
   bool _isUpdatingText = false;
   String? _guardrailError;
   bool _submitting = false;
+  bool _nwcPromptDismissed = false;
 
   // Receipt state after confirmation
   bool _confirmed = false;
@@ -260,6 +261,17 @@ class _MatchPredictionSheetState extends State<MatchPredictionSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _PoolDistributionBar(match: m, selectedSide: _side),
+        if (!AppStateScope.of(context).hasNwcConnection &&
+            !_nwcPromptDismissed) ...[
+          const SizedBox(height: 12),
+          NwcPrompt(
+            onConnect: () {
+              Navigator.pop(context);
+              AppStateScope.of(context).setTabIndex(3);
+            },
+            onManual: () => setState(() => _nwcPromptDismissed = true),
+          ),
+        ],
         const SizedBox(height: 20),
         const Text(
           'Your prediction',

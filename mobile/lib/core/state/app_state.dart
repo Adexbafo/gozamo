@@ -35,6 +35,9 @@ class AppState extends ChangeNotifier {
   bool _notificationsEnabled = true;
   bool _hasBackedUpKey = false;
   bool _isLocked = false;
+  String? _nwcUri;
+  PayoutRail _defaultPayoutRail = PayoutRail.lightning;
+  String _moneroSubaddress = '';
   String _npub = 'npub1gz7x2k9v0q3l8m5r4w6t2y9u8i7o6p5a4s3d2f1g0h';
   String _nip05 = 'you@gozamo.social';
   int _tabIndex = 0;
@@ -52,6 +55,24 @@ class AppState extends ChangeNotifier {
   String get npub => _npub;
   String get nip05 => _nip05;
   int get tabIndex => _tabIndex;
+  String? get nwcUri => _nwcUri;
+  bool get hasNwcConnection => _nwcUri != null && _nwcUri!.isNotEmpty;
+  PayoutRail get defaultPayoutRail => _defaultPayoutRail;
+  String get moneroSubaddress => _moneroSubaddress;
+  String? get nwcRelayHost {
+    final uri = _nwcUri;
+    if (uri == null) return null;
+    try {
+      final parsed = Uri.parse(uri);
+      final relay = parsed.queryParameters['relay'];
+      if (relay == null || relay.isEmpty) return null;
+      final relayUri = Uri.parse(relay);
+      return relayUri.host.isEmpty ? null : relayUri.host;
+    } catch (_) {
+      return null;
+    }
+  }
+
   List<PredictionClaim> get claims => List.unmodifiable(_claims);
   bool get claimsLoaded => _claimsLoaded;
   bool get claimsLoading => _claimsLoading;
@@ -141,6 +162,34 @@ class AppState extends ChangeNotifier {
   void setLocked(bool value) {
     if (_isLocked == value) return;
     _isLocked = value;
+    notifyListeners();
+  }
+
+  bool connectNwcUri(String uri) {
+    final trimmed = uri.trim();
+    if (!trimmed.startsWith('nostr+walletconnect://')) return false;
+    final parsed = Uri.tryParse(trimmed);
+    if (parsed == null || parsed.host.isEmpty) return false;
+    _nwcUri = trimmed;
+    notifyListeners();
+    return true;
+  }
+
+  void disconnectNwc() {
+    if (_nwcUri == null) return;
+    _nwcUri = null;
+    notifyListeners();
+  }
+
+  void setDefaultPayoutRail(PayoutRail rail) {
+    if (_defaultPayoutRail == rail) return;
+    _defaultPayoutRail = rail;
+    notifyListeners();
+  }
+
+  void setMoneroSubaddress(String value) {
+    if (_moneroSubaddress == value) return;
+    _moneroSubaddress = value;
     notifyListeners();
   }
 

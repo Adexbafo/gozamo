@@ -30,7 +30,7 @@ class _ClaimsPageState extends State<ClaimsPage> {
             title: 'Sign in with Nostr to view your claims',
             subtitle: 'Claims are private to your Nostr identity. Connect a signer to continue.',
             actionLabel: 'Go to Profile & Signer',
-            onAction: () => state.setTabIndex(3),
+            onAction: () => state.setTabIndex(4),
           );
         }
         return EmptyStateView(
@@ -78,7 +78,7 @@ class _ClaimsPageState extends State<ClaimsPage> {
                   children: [
                     const Expanded(
                       child: Text(
-                        'Claims & Wallet',
+                        'Claims',
                         style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.w800,

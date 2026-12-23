@@ -41,6 +41,7 @@ class _ClaimPayoutSheetState extends State<ClaimPayoutSheet> {
   bool _useLnurl = false;
   bool _submitting = false;
   bool _submitted = false;
+  bool _nwcPromptDismissed = false;
   String? _receiptRef;
   DateTime? _receiptTime;
   String? _receiptDestination;
@@ -312,6 +313,18 @@ class _ClaimPayoutSheetState extends State<ClaimPayoutSheet> {
           ),
         ),
         const SizedBox(height: 16),
+        if (!AppStateScope.of(context).hasNwcConnection &&
+            !_nwcPromptDismissed &&
+            _rail == PayoutRail.lightning) ...[
+          NwcPrompt(
+            onConnect: () {
+              Navigator.pop(context);
+              AppStateScope.of(context).setTabIndex(3);
+            },
+            onManual: () => setState(() => _nwcPromptDismissed = true),
+          ),
+          const SizedBox(height: 16),
+        ],
         const Text(
           'PAYOUT RAIL',
           style: TextStyle(

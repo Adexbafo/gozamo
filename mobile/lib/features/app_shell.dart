@@ -7,16 +7,18 @@ import 'claims/claims_page.dart';
 import 'clubs/clubs_page.dart';
 import 'matches/matches_page.dart';
 import 'profile/profile_page.dart';
+import 'wallet/wallet_page.dart';
 
 class AppShell extends StatelessWidget {
   const AppShell({super.key});
 
-  static const int helpTabIndex = 4;
+  static const int helpTabIndex = 5;
 
   static const _pages = [
     MatchesPage(),
     ClubsPage(),
     ClaimsPage(),
+    WalletPage(),
     ProfilePage(),
     HelpAboutPage(),
   ];
@@ -29,7 +31,7 @@ class AppShell extends StatelessWidget {
     final helpSelected = wide && state.tabIndex == helpTabIndex;
     final effectivePageIndex = wide
         ? state.tabIndex
-        : state.tabIndex.clamp(0, 3);
+        : state.tabIndex.clamp(0, 5);
 
     if (state.isLocked) {
       return Scaffold(
@@ -123,6 +125,11 @@ class AppShell extends StatelessWidget {
         label: 'Claims',
       ),
       const NavigationDestination(
+        icon: Icon(Icons.account_balance_wallet_outlined),
+        selectedIcon: Icon(Icons.account_balance_wallet),
+        label: 'Wallet',
+      ),
+      const NavigationDestination(
         icon: Icon(Icons.person_outline),
         selectedIcon: Icon(Icons.person),
         label: 'Profile',
@@ -136,7 +143,7 @@ class AppShell extends StatelessWidget {
             if (wide) ...[
               NavigationRail(
                 backgroundColor: AppTheme.obsidian,
-                selectedIndex: helpSelected ? null : state.tabIndex.clamp(0, 3),
+                selectedIndex: helpSelected ? null : state.tabIndex.clamp(0, 4),
                 onDestinationSelected: state.setTabIndex,
                 labelType: NavigationRailLabelType.all,
                 indicatorColor: AppTheme.activeTint,
@@ -212,7 +219,7 @@ class AppShell extends StatelessWidget {
       bottomNavigationBar: wide
           ? null
           : NavigationBar(
-              selectedIndex: state.tabIndex.clamp(0, 3),
+              selectedIndex: state.tabIndex.clamp(0, 4),
               onDestinationSelected: state.setTabIndex,
               destinations: items,
             ),

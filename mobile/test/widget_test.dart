@@ -294,6 +294,47 @@ void main() {
     },
   );
 
+  testWidgets('Navigation and Wallet connect/disconnect mock NWC URI', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const GoZaMoApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    expect(find.text('Matches'), findsWidgets);
+    expect(find.text('Clubs'), findsWidgets);
+    expect(find.text('Claims'), findsWidgets);
+    expect(find.text('Wallet'), findsWidgets);
+    expect(find.text('Profile'), findsWidgets);
+
+    await tester.tap(find.text('Wallet').last);
+    await tester.pumpAndSettle();
+    expect(find.text('DISCONNECTED'), findsOneWidget);
+    expect(find.textContaining('never stores seed phrases'), findsOneWidget);
+
+    await tester.tap(find.text('Connect NWC'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField),
+      'nostr+walletconnect://pubkey123'
+      '?relay=wss%3A%2F%2Frelay.example.com&secret=topsecret',
+    );
+    await tester.tap(find.text('Connect').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('CONNECTED'), findsOneWidget);
+    expect(find.text('Relay: relay.example.com'), findsOneWidget);
+    expect(find.textContaining('topsecret'), findsNothing);
+
+    await tester.tap(find.text('Disconnect'));
+    await tester.pumpAndSettle();
+    expect(find.text('DISCONNECTED'), findsOneWidget);
+  });
+
   testWidgets(
     'Narrow mobile and wide desktop render all tabs without overflow',
     (tester) async {
@@ -305,7 +346,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
-        for (final tab in ['Clubs', 'Claims', 'Profile', 'Matches']) {
+        for (final tab in ['Clubs', 'Claims', 'Wallet', 'Profile', 'Matches']) {
           await tester.tap(find.text(tab).last);
           await tester.pumpAndSettle();
           expect(
@@ -324,8 +365,8 @@ void main() {
             reason: 'Overflow on Help & About at $size',
           );
         } else {
-          // BottomNavigationBar remains strictly 4 tabs on narrow mobile
-          expect(find.byType(NavigationDestination), findsNWidgets(4));
+          // BottomNavigationBar contains the five main destinations.
+          expect(find.byType(NavigationDestination), findsNWidgets(5));
         }
       }
       addTearDown(tester.view.reset);
@@ -385,7 +426,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.byType(NavigationDestination), findsNWidgets(5));
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();

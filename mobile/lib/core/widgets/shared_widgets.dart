@@ -353,6 +353,63 @@ class SignerModeTile extends StatelessWidget {
   }
 }
 
+class NwcPrompt extends StatelessWidget {
+  const NwcPrompt({super.key, required this.onConnect, required this.onManual});
+
+  final VoidCallback onConnect;
+  final VoidCallback onManual;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.bolt_outlined, size: 18, color: AppTheme.amber),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Connect NWC for Lightning payouts',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'No wallet connection is configured yet.',
+            style: TextStyle(color: AppTheme.muted, fontSize: 12),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonal(
+                onPressed: onConnect,
+                child: const Text('Connect NWC'),
+              ),
+              TextButton(
+                onPressed: onManual,
+                child: const Text('Continue with manual / mock'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class StatusBadge extends StatelessWidget {
   const StatusBadge({
     super.key,
