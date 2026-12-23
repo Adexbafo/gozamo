@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/models.dart';
-import '../../core/repositories/mock_repository.dart';
+import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/shared_widgets.dart';
@@ -15,8 +15,7 @@ class MatchesPage extends StatefulWidget {
 }
 
 class _MatchesPageState extends State<MatchesPage> {
-  final _repo = MockMatchRepository();
-  late final Future<List<MatchFixture>> _fixturesFuture;
+  Future<List<MatchFixture>>? _fixturesFuture;
   final _searchController = TextEditingController();
   String _tab = 'Upcoming';
   String _query = '';
@@ -24,7 +23,18 @@ class _MatchesPageState extends State<MatchesPage> {
   @override
   void initState() {
     super.initState();
-    _fixturesFuture = _repo.getMatches();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _fixturesFuture ??= AppStateScope.of(context).repository.getMatches();
+  }
+
+  Future<void> _retry() async {
+    setState(() {
+      _fixturesFuture = AppStateScope.of(context).repository.getMatches();
+    });
   }
 
   @override
@@ -51,10 +61,12 @@ class _MatchesPageState extends State<MatchesPage> {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return const EmptyStateView(
+          return EmptyStateView(
             icon: Icons.error_outline,
             title: 'Unable to load fixtures',
             subtitle: 'Check your relay connection and try again.',
+            actionLabel: 'Retry',
+            onAction: _retry,
           );
         }
         final allMatches = snapshot.data ?? [];

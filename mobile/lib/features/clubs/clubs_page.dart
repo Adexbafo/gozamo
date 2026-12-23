@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/models.dart';
-import '../../core/repositories/mock_repository.dart';
+import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/shared_widgets.dart';
@@ -14,7 +14,6 @@ class ClubsPage extends StatefulWidget {
 }
 
 class _ClubsPageState extends State<ClubsPage> {
-  final _repo = MockMatchRepository();
   final _searchController = TextEditingController();
   final _messageController = TextEditingController();
 
@@ -30,6 +29,15 @@ class _ClubsPageState extends State<ClubsPage> {
   @override
   void initState() {
     super.initState();
+  }
+
+  bool _clubsLoadStarted = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_clubsLoadStarted) return;
+    _clubsLoadStarted = true;
     _loadClubs();
   }
 
@@ -41,16 +49,37 @@ class _ClubsPageState extends State<ClubsPage> {
   }
 
   Future<void> _loadClubs() async {
-    final clubs = await _repo.getClubs();
-    if (!mounted) return;
-    setState(() {
-      _clubs = List<Club>.from(clubs);
-      _loaded = true;
-      _selectedId ??= _clubs.isNotEmpty ? _clubs.first.id : null;
+    try {
+      final clubs = await AppStateScope.of(context).repository.getClubs();
+      if (!mounted) return;
+      setState(() {
+        _clubs = List<Club>.from(clubs);
+        _loaded = true;
+        _selectedId ??= _clubs.isNotEmpty ? _clubs.first.id : null;
+      });
       for (final c in _clubs) {
-        _messagesByClub[c.id] = _defaultMessagesFor(c);
+        try {
+          final messages = await AppStateScope.of(context).repository
+              .getClubMessages(c.id);
+          if (mounted) {
+            setState(() => _messagesByClub[c.id] = messages);
+          }
+        } catch (_) {
+          if (mounted) {
+            setState(() => _messagesByClub[c.id] = _defaultMessagesFor(c));
+          }
+        }
       }
-    });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _loaded = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString()),
+          action: SnackBarAction(label: 'Retry', onPressed: _loadClubs),
+        ),
+      );
+    }
   }
 
   List<ClubMessage> _defaultMessagesFor(Club club) => [
@@ -75,11 +104,31 @@ class _ClubsPageState extends State<ClubsPage> {
     ),
   ];
 
-  void _toggleJoin(Club club) {
+  Future<void> _toggleJoin(Club club) async {
+    final nextJoined = !club.isJoined;
+    try {
+      final repo = AppStateScope.of(context).repository;
+      if (nextJoined) {
+        await repo.joinClub(club.id);
+      } else {
+        await repo.leaveClub(club.id);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString()),
+          action: SnackBarAction(
+            label: 'Retry',
+            onPressed: () => _toggleJoin(club),
+          ),
+        ),
+      );
+      return;
+    }
     setState(() {
       _clubs = _clubs.map((c) {
         if (c.id != club.id) return c;
-        final nextJoined = !c.isJoined;
         return c.copyWith(
           isJoined: nextJoined,
           members: (c.members + (nextJoined ? 1 : -1)).clamp(0, 999999),
@@ -88,21 +137,30 @@ class _ClubsPageState extends State<ClubsPage> {
     });
   }
 
-  void _sendMessage(Club club) {
+  Future<void> _sendMessage(Club club) async {
     final text = _messageController.text.trim();
     if (text.isEmpty) return;
-    setState(() {
-      final list = _messagesByClub.putIfAbsent(club.id, () => []);
-      list.add(
-        ClubMessage(
-          sender: 'You',
-          time: formatShortTime(DateTime.now()),
-          text: text,
-          mine: true,
+    try {
+      final message = await AppStateScope.of(context).repository
+          .postClubMessage(club.id, text);
+      if (!mounted) return;
+      setState(() {
+        final list = _messagesByClub.putIfAbsent(club.id, () => []);
+        list.add(message);
+        _messageController.clear();
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString()),
+          action: SnackBarAction(
+            label: 'Retry',
+            onPressed: () => _sendMessage(club),
+          ),
         ),
       );
-      _messageController.clear();
-    });
+    }
   }
 
   List<Club> get _filteredClubs {
@@ -212,7 +270,9 @@ class _ClubsPageState extends State<ClubsPage> {
                   selectedColor: AppTheme.emerald,
                   label: Text('All (${_clubs.length})'),
                   labelStyle: TextStyle(
-                    color: _filter == 'All' ? AppTheme.obsidian : AppTheme.muted,
+                    color: _filter == 'All'
+                        ? AppTheme.obsidian
+                        : AppTheme.muted,
                     fontWeight: FontWeight.w800,
                     fontFeatures: AppTheme.tabularFigures,
                   ),
@@ -224,8 +284,9 @@ class _ClubsPageState extends State<ClubsPage> {
                   selectedColor: AppTheme.emerald,
                   label: Text('Joined ($joinedCount)'),
                   labelStyle: TextStyle(
-                    color:
-                        _filter == 'Joined' ? AppTheme.obsidian : AppTheme.muted,
+                    color: _filter == 'Joined'
+                        ? AppTheme.obsidian
+                        : AppTheme.muted,
                     fontWeight: FontWeight.w800,
                     fontFeatures: AppTheme.tabularFigures,
                   ),
@@ -281,7 +342,8 @@ class _ClubsPageState extends State<ClubsPage> {
                             : const EmptyStateView(
                                 icon: Icons.groups_outlined,
                                 title: 'Select a club',
-                                subtitle: 'Choose a club to view its chat feed.',
+                                subtitle:
+                                    'Choose a club to view its chat feed.',
                               ),
                       ),
                     ],
@@ -407,7 +469,8 @@ class _ClubsPageState extends State<ClubsPage> {
                       accent: 0xFF35D07F,
                       isJoined: true,
                       pinnedFixture: 'Next weekend fixtures',
-                      pinnedSummary: 'Share your first match pick with the club.',
+                      pinnedSummary:
+                          'Share your first match pick with the club.',
                     );
                     setState(() {
                       _clubs = [newClub, ..._clubs];
@@ -747,9 +810,7 @@ class _MessageBubble extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             message.text,
-            style: const TextStyle(
-              fontFeatures: AppTheme.tabularFigures,
-            ),
+            style: const TextStyle(fontFeatures: AppTheme.tabularFigures),
           ),
         ],
       ),

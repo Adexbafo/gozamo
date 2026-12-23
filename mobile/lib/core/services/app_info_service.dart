@@ -58,13 +58,7 @@ class FallbackAppInfoService implements AppInfoService {
   Future<AppInfo> getAppInfo() async => fallback;
 }
 
-enum UpdateStatus {
-  idle,
-  loading,
-  upToDate,
-  updateAvailable,
-  error,
-}
+enum UpdateStatus { idle, loading, upToDate, updateAvailable, error }
 
 enum UpdateCheckScenario {
   upToDate('Up to date'),
@@ -139,8 +133,7 @@ class MockUpdateService implements UpdateService {
         currentVersion: currentVersion,
         latestTag: 'v1.1.0',
         releaseUrl: '$kReleasesUrl/tag/v1.1.0',
-        releaseNotes:
-            'Improved LNURL-withdraw retry handling, faster Tor relay bootstrap, and settled match formula polish.',
+        releaseNotes: 'Improved LNURL-withdraw retry handling, faster Tor relay bootstrap, and settled match formula polish.',
         checkedAt: now,
       ),
       UpdateCheckScenario.offlineError => UpdateCheckResult(

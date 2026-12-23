@@ -147,13 +147,31 @@ class _MatchPredictionSheetState extends State<MatchPredictionSheet> {
     if (_guardrailError != null || _submitting) return;
     final state = AppStateScope.of(context);
     setState(() => _submitting = true);
-    await Future<void>.delayed(const Duration(milliseconds: 320));
-    if (!mounted) return;
 
     final estimate = m.estimatePayout(stakeSats: _stakeSats, side: _side);
     final rail = _xmrMode ? PayoutRail.monero : PayoutRail.lightning;
-    final ref = generateMockRef(_xmrMode ? 'xmr_tip' : 'zap');
     final now = DateTime.now();
+    String ref;
+    try {
+      final receipt = await state.repository.createPrediction(
+        fixtureId: m.id,
+        side: _side,
+        rail: rail,
+        stakeSats: _stakeSats,
+      );
+      ref = receipt.paymentRequest;
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString()),
+          action: SnackBarAction(label: 'Retry', onPressed: _confirmPrediction),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
 
     state.addPredictionClaim(
       PredictionClaim(
@@ -169,7 +187,9 @@ class _MatchPredictionSheetState extends State<MatchPredictionSheet> {
         teamWeight: m.teamWeightFor(_side),
         earlyBonusPct: m.effectiveEarlyBonusPct,
         maintenanceFeeRate: m.maintenanceFeeRate,
-        netPoolSats: ((m.poolTotalSats + _stakeSats) * (1 - m.maintenanceFeeRate)).round(),
+        netPoolSats:
+            ((m.poolTotalSats + _stakeSats) * (1 - m.maintenanceFeeRate))
+                .round(),
         score: m.score,
         paidRef: ref,
         paidRail: rail,
@@ -263,7 +283,8 @@ class _MatchPredictionSheetState extends State<MatchPredictionSheet> {
                   onTap: () => setState(() => _side = PredictionSide.values[i]),
                 ),
               ),
-              if (i < PredictionSide.values.length - 1) const SizedBox(width: 8),
+              if (i < PredictionSide.values.length - 1)
+                const SizedBox(width: 8),
             ],
           ],
         ),
@@ -400,8 +421,7 @@ class _MatchPredictionSheetState extends State<MatchPredictionSheet> {
           children: presets.map((preset) {
             final label = preset.$1;
             final target = preset.$2;
-            final isSelected =
-                _guardrailError == null && _stakeSats == target;
+            final isSelected = _guardrailError == null && _stakeSats == target;
             final subValue = _xmrMode
                 ? formatXmr(target, includeUnit: false)
                 : formatInt(target);
@@ -418,7 +438,9 @@ class _MatchPredictionSheetState extends State<MatchPredictionSheet> {
                 '$label · $subValue',
                 style: TextStyle(
                   fontSize: 12,
-                  color: isSelected ? AppTheme.obsidian : const Color(0xFFDCE5E1),
+                  color: isSelected
+                      ? AppTheme.obsidian
+                      : const Color(0xFFDCE5E1),
                   fontWeight: FontWeight.w800,
                   fontFeatures: AppTheme.tabularFigures,
                 ),
@@ -790,7 +812,10 @@ class _MatchPredictionSheetState extends State<MatchPredictionSheet> {
                   Navigator.pop(context);
                   state.setTabIndex(2); // Switch to Claims tab
                 },
-                icon: const Icon(Icons.account_balance_wallet_outlined, size: 18),
+                icon: const Icon(
+                  Icons.account_balance_wallet_outlined,
+                  size: 18,
+                ),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
@@ -830,7 +855,9 @@ class _MatchHeader extends StatelessWidget {
             ),
             StatusBadge(
               label: live
-                  ? "LIVE · ${match.liveMinute}'"
+                  ? (match.liveMinute == null
+                        ? 'LIVE'
+                        : "LIVE · ${match.liveMinute}'")
                   : settled
                   ? 'FINAL · ${match.score ?? 'FT'}'
                   : (match.countdown != null
@@ -882,10 +909,7 @@ class _MatchHeader extends StatelessWidget {
 }
 
 class _PoolDistributionBar extends StatelessWidget {
-  const _PoolDistributionBar({
-    required this.match,
-    required this.selectedSide,
-  });
+  const _PoolDistributionBar({required this.match, required this.selectedSide});
   final MatchFixture match;
   final PredictionSide selectedSide;
 

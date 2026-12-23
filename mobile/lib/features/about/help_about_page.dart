@@ -26,8 +26,9 @@ class HelpAboutPage extends StatefulWidget {
 class _HelpAboutPageState extends State<HelpAboutPage> {
   late final UpdateService _updateService;
   AppInfo? _appInfo;
-  UpdateCheckResult _updateResult =
-      const UpdateCheckResult.idle(kFallbackVersion);
+  UpdateCheckResult _updateResult = const UpdateCheckResult.idle(
+    kFallbackVersion,
+  );
   UpdateCheckScenario _mockScenario = UpdateCheckScenario.upToDate;
   bool _showTemplate = false;
   bool _showLicense = false;
@@ -264,9 +265,7 @@ class _HelpAboutPageState extends State<HelpAboutPage> {
     );
 
     if (widget.showBackButton) {
-      return Scaffold(
-        body: SafeArea(child: content),
-      );
+      return Scaffold(body: SafeArea(child: content));
     }
     return content;
   }
@@ -300,26 +299,22 @@ class _HelpAboutPageState extends State<HelpAboutPage> {
             const SizedBox(height: 14),
             _RuleFormulaBox(
               title: '1. MAINTENANCE FEE (5%–10%)',
-              body:
-                  'Each fixture applies a 5%–10% maintenance fee before settlement. Net pool = gross pool − fee.',
+              body: 'Each fixture applies a 5%–10% maintenance fee before settlement. Net pool = gross pool − fee.',
             ),
             const SizedBox(height: 10),
             _RuleFormulaBox(
               title: '2. WEIGHTED ENTRY SHARE',
-              body:
-                  'Effective weight = base match weight × team/side weight × (1 + early-entry bonus). Earlier picks before kickoff earn a larger multiplier.',
+              body: 'Effective weight = base match weight × team/side weight × (1 + early-entry bonus). Earlier picks before kickoff earn a larger multiplier.',
             ),
             const SizedBox(height: 10),
             _RuleFormulaBox(
               title: '3. WINNER PAYOUT RANGE',
-              body:
-                  'After the final whistle, winning picks split the net pool proportionally by effective weight. Pre-match payout figures are estimates until settlement.',
+              body: 'After the final whistle, winning picks split the net pool proportionally by effective weight. Pre-match payout figures are estimates until settlement.',
             ),
             const SizedBox(height: 10),
             _RuleFormulaBox(
               title: '4. CLAIM RAILS & GUARDRAILS',
-              body:
-                  'Stakes stay within per-match min/max guardrails. Winners withdraw via Lightning (BOLT11 invoice / LNURL-withdraw) or Monero subaddress (95 base58 chars).',
+              body: 'Stakes stay within per-match min/max guardrails. Winners withdraw via Lightning (BOLT11 invoice / LNURL-withdraw) or Monero subaddress (95 base58 chars).',
             ),
             const SizedBox(height: 16),
             SizedBox(
@@ -358,10 +353,7 @@ class _SectionLabel extends StatelessWidget {
 }
 
 class _AppIdentityCard extends StatelessWidget {
-  const _AppIdentityCard({
-    required this.info,
-    required this.onCopyVersion,
-  });
+  const _AppIdentityCard({required this.info, required this.onCopyVersion});
 
   final AppInfo info;
   final VoidCallback onCopyVersion;
@@ -468,7 +460,8 @@ class _UpdateCheckCard extends StatelessWidget {
         icon: Icons.sync,
       ),
       UpdateStatus.upToDate => StatusBadge(
-        label: 'UP TO DATE · ${result.latestTag ?? 'v${result.currentVersion}'}',
+        label:
+            'UP TO DATE · ${result.latestTag ?? 'v${result.currentVersion}'}',
         color: AppTheme.emerald,
         icon: Icons.check_circle_outline,
       ),
@@ -805,12 +798,19 @@ class _FeedbackCard extends StatelessWidget {
           children: [
             const Row(
               children: [
-                Icon(Icons.bug_report_outlined, color: AppTheme.amber, size: 20),
+                Icon(
+                  Icons.bug_report_outlined,
+                  color: AppTheme.amber,
+                  size: 20,
+                ),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'GitHub Issues',
-                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ],
@@ -818,7 +818,11 @@ class _FeedbackCard extends StatelessWidget {
             const SizedBox(height: 6),
             const Text(
               'Report bugs or suggest features at Adexbafo/gozamo. No external browser is launched in this prototype — copy the link or pre-filled template below.',
-              style: TextStyle(color: AppTheme.muted, fontSize: 12.5, height: 1.4),
+              style: TextStyle(
+                color: AppTheme.muted,
+                fontSize: 12.5,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 10),
             Container(
@@ -990,15 +994,25 @@ class _SourceLicenseCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.code_rounded, color: AppTheme.emerald, size: 20),
+                const Icon(
+                  Icons.code_rounded,
+                  color: AppTheme.emerald,
+                  size: 20,
+                ),
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
                     'Source code',
-                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
-                const StatusBadge(label: 'MIT LICENSE', color: AppTheme.emerald),
+                const StatusBadge(
+                  label: 'MIT LICENSE',
+                  color: AppTheme.emerald,
+                ),
               ],
             ),
             const SizedBox(height: 8),

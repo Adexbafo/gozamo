@@ -27,7 +27,9 @@ class AppShell extends StatelessWidget {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final pendingCount = state.pendingClaimsCount;
     final helpSelected = wide && state.tabIndex == helpTabIndex;
-    final effectivePageIndex = wide ? state.tabIndex : state.tabIndex.clamp(0, 3);
+    final effectivePageIndex = wide
+        ? state.tabIndex
+        : state.tabIndex.clamp(0, 3);
 
     if (state.isLocked) {
       return Scaffold(
@@ -220,10 +222,7 @@ class AppShell extends StatelessWidget {
 }
 
 class _HelpAboutRailItem extends StatelessWidget {
-  const _HelpAboutRailItem({
-    required this.selected,
-    required this.onTap,
-  });
+  const _HelpAboutRailItem({required this.selected, required this.onTap});
 
   final bool selected;
   final VoidCallback onTap;

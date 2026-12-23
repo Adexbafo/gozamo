@@ -21,19 +21,13 @@ Future<void> showClaimPayoutSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (_) => ClaimPayoutSheet(
-      claim: claim,
-      pendingClaims: pendingClaims,
-    ),
+    builder: (_) =>
+        ClaimPayoutSheet(claim: claim, pendingClaims: pendingClaims),
   );
 }
 
 class ClaimPayoutSheet extends StatefulWidget {
-  const ClaimPayoutSheet({
-    super.key,
-    this.claim,
-    required this.pendingClaims,
-  });
+  const ClaimPayoutSheet({super.key, this.claim, required this.pendingClaims});
 
   final PredictionClaim? claim;
   final List<PredictionClaim> pendingClaims;
@@ -65,10 +59,7 @@ class _ClaimPayoutSheetState extends State<ClaimPayoutSheet> {
   @override
   void initState() {
     super.initState();
-    _mockLnurl = buildMockLnurlWithdraw(
-      _totalSats,
-      widget.claim?.id ?? 'all',
-    );
+    _mockLnurl = buildMockLnurlWithdraw(_totalSats, widget.claim?.id ?? 'all');
     _bolt11Controller.addListener(() => setState(() {}));
     _xmrController.addListener(() => setState(() {}));
   }
@@ -104,35 +95,55 @@ class _ClaimPayoutSheetState extends State<ClaimPayoutSheet> {
     if (!_canSubmit) return;
     final state = AppStateScope.of(context);
     setState(() => _submitting = true);
-    await Future<void>.delayed(const Duration(milliseconds: 350));
-    if (!mounted) return;
-
     final now = DateTime.now();
-    final ref = generateMockRef(
-      _rail == PayoutRail.lightning
-          ? (_useLnurl ? 'lnurl' : 'ln_pay')
-          : 'xmr_tx',
-    );
     final destination = _rail == PayoutRail.lightning
         ? (_useLnurl ? _mockLnurl : _bolt11Controller.text.trim())
         : _xmrController.text.trim();
-
-    if (_isBatch) {
-      state.markAllPendingClaimed(
-        rail: _rail,
-        ref: ref,
-        destination: destination,
-        paidAt: now,
+    String ref = '';
+    try {
+      if (_isBatch) {
+        for (final claim in widget.pendingClaims) {
+          final receipt = await state.repository.withdrawClaim(
+            predictionId: claim.id,
+            rail: _rail,
+            destination: destination,
+          );
+          ref = receipt.reference;
+        }
+        ref = generateMockRef('withdraw');
+        state.markAllPendingClaimed(
+          rail: _rail,
+          ref: ref,
+          destination: destination,
+          paidAt: now,
+        );
+      } else {
+        final receipt = await state.repository.withdrawClaim(
+          predictionId: widget.claim!.id,
+          rail: _rail,
+          destination: destination,
+        );
+        ref = receipt.reference;
+        state.markClaimClaimed(
+          claimId: widget.claim!.id,
+          rail: _rail,
+          ref: ref,
+          destination: destination,
+          paidAt: now,
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString()),
+          action: SnackBarAction(label: 'Retry', onPressed: _submitClaim),
+        ),
       );
-    } else {
-      state.markClaimClaimed(
-        claimId: widget.claim!.id,
-        rail: _rail,
-        ref: ref,
-        destination: destination,
-        paidAt: now,
-      );
+      return;
     }
+    if (!mounted) return;
 
     setState(() {
       _submitting = false;
@@ -176,7 +187,10 @@ class _ClaimPayoutSheetState extends State<ClaimPayoutSheet> {
                       _isBatch
                           ? '${widget.pendingClaims.length} settled winning predictions'
                           : widget.claim!.match,
-                      style: const TextStyle(color: AppTheme.muted, fontSize: 13),
+                      style: const TextStyle(
+                        color: AppTheme.muted,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                 ),
@@ -234,10 +248,7 @@ class _ClaimPayoutSheetState extends State<ClaimPayoutSheet> {
             children: [
               if (c != null) ...[
                 _RowItem('Stake', formatSats(c.stakeSats)),
-                _RowItem(
-                  'Base match weight',
-                  formatMultiplier(c.matchWeight),
-                ),
+                _RowItem('Base match weight', formatMultiplier(c.matchWeight)),
                 _RowItem(
                   'Early-entry multiplier',
                   c.earlyBonusPct > 0
@@ -560,7 +571,8 @@ class _ClaimPayoutSheetState extends State<ClaimPayoutSheet> {
           decoration: InputDecoration(
             labelText: 'Monero subaddress',
             hintText: '888tNk... (95 base58 characters)',
-            helperText: 'Use a fresh subaddress (starts with 8) for best privacy.',
+            helperText:
+                'Use a fresh subaddress (starts with 8) for best privacy.',
             helperStyle: const TextStyle(color: AppTheme.muted, fontSize: 11.5),
             errorText: _moneroValidationError,
             suffixIcon: Column(
@@ -596,9 +608,7 @@ class _ClaimPayoutSheetState extends State<ClaimPayoutSheet> {
               onPressed: () => _xmrController.text = kDemoMoneroSubaddress,
               icon: const Icon(Icons.auto_fix_high, size: 16),
               label: const Text('Use demo subaddress'),
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-              ),
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
             ),
             if (text.isNotEmpty)
               TextButton(
@@ -690,10 +700,7 @@ class _ClaimPayoutSheetState extends State<ClaimPayoutSheet> {
                 value: ref,
               ),
               const SizedBox(height: 10),
-              _CopyableField(
-                label: 'DESTINATION',
-                value: destination,
-              ),
+              _CopyableField(label: 'DESTINATION', value: destination),
             ],
           ),
         ),
@@ -789,11 +796,8 @@ class _CopyableField extends StatelessWidget {
         IconButton.filledTonal(
           tooltip: 'Copy $label',
           icon: const Icon(Icons.copy_outlined, size: 17),
-          onPressed: () => copyWithFeedback(
-            context,
-            value,
-            message: 'Copied to clipboard',
-          ),
+          onPressed: () =>
+              copyWithFeedback(context, value, message: 'Copied to clipboard'),
         ),
       ],
     );

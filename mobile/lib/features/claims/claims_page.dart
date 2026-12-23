@@ -23,6 +23,24 @@ class _ClaimsPageState extends State<ClaimsPage> {
     final wide = MediaQuery.sizeOf(context).width >= 820;
 
     if (!state.claimsLoaded) {
+      if (state.lastError != null) {
+        if (state.lastErrorStatusCode == 401) {
+          return EmptyStateView(
+            icon: Icons.lock_outline_rounded,
+            title: 'Sign in with Nostr to view your claims',
+            subtitle: 'Claims are private to your Nostr identity. Connect a signer to continue.',
+            actionLabel: 'Go to Profile & Signer',
+            onAction: () => state.setTabIndex(3),
+          );
+        }
+        return EmptyStateView(
+          icon: Icons.error_outline,
+          title: 'Unable to load claims',
+          subtitle: state.lastError!,
+          actionLabel: 'Retry',
+          onAction: state.retryClaims,
+        );
+      }
       return const Center(child: CircularProgressIndicator());
     }
 
@@ -76,40 +94,42 @@ class _ClaimsPageState extends State<ClaimsPage> {
                 active: active,
                 onClaimAll: pending.isEmpty
                     ? null
-                    : () => showClaimPayoutSheet(
-                        context,
-                        pendingClaims: pending,
-                      ),
+                    : () =>
+                          showClaimPayoutSheet(context, pendingClaims: pending),
               ),
               const SizedBox(height: 16),
               SizedBox(
                 height: 38,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
-                  children: ['All', 'Pending', 'Claimed', 'Active', 'Lost'].map((
-                    label,
-                  ) {
-                    final selected = _filter == label;
-                    final count = countFor(label);
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        showCheckmark: false,
-                        selected: selected,
-                        onSelected: (_) => setState(() => _filter = label),
-                        selectedColor: AppTheme.emerald,
-                        label: Text('$label ($count)'),
-                        labelStyle: TextStyle(
-                          color: selected ? AppTheme.obsidian : AppTheme.muted,
-                          fontWeight: FontWeight.w800,
-                          fontFeatures: AppTheme.tabularFigures,
+                  children: ['All', 'Pending', 'Claimed', 'Active', 'Lost'].map(
+                    (label) {
+                      final selected = _filter == label;
+                      final count = countFor(label);
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          showCheckmark: false,
+                          selected: selected,
+                          onSelected: (_) => setState(() => _filter = label),
+                          selectedColor: AppTheme.emerald,
+                          label: Text('$label ($count)'),
+                          labelStyle: TextStyle(
+                            color: selected
+                                ? AppTheme.obsidian
+                                : AppTheme.muted,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                          side: BorderSide(
+                            color: selected
+                                ? AppTheme.emerald
+                                : AppTheme.border,
+                          ),
                         ),
-                        side: BorderSide(
-                          color: selected ? AppTheme.emerald : AppTheme.border,
-                        ),
-                      ),
-                    );
-                  }).toList(),
+                      );
+                    },
+                  ).toList(),
                 ),
               ),
             ],
@@ -136,10 +156,8 @@ class _ClaimsPageState extends State<ClaimsPage> {
               subtitle: switch (_filter) {
                 'Pending' =>
                   'Winning predictions appear here once a match settles.',
-                'Claimed' =>
-                  'Completed Lightning and Monero payouts show up here with receipts.',
-                'Active' =>
-                  'Pick an upcoming or live fixture to place a weighted prediction.',
+                'Claimed' => 'Completed Lightning and Monero payouts show up here with receipts.',
+                'Active' => 'Pick an upcoming or live fixture to place a weighted prediction.',
                 _ => 'Your prediction history will show here.',
               },
               actionLabel: _filter == 'Active'
@@ -294,10 +312,7 @@ class _WalletCard extends StatelessWidget {
             spacing: 16,
             runSpacing: 8,
             children: [
-              _MiniStat(
-                label: 'Active stake',
-                value: formatSats(activeStake),
-              ),
+              _MiniStat(label: 'Active stake', value: formatSats(activeStake)),
               _MiniStat(
                 label: 'Pending',
                 value: '${pending.length}',
@@ -317,11 +332,7 @@ class _WalletCard extends StatelessWidget {
 }
 
 class _MiniStat extends StatelessWidget {
-  const _MiniStat({
-    required this.label,
-    required this.value,
-    this.color,
-  });
+  const _MiniStat({required this.label, required this.value, this.color});
 
   final String label;
   final String value;

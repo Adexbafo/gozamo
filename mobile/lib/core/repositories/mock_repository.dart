@@ -1,4 +1,5 @@
 import '../models/models.dart';
+import 'gozamo_repository.dart';
 
 abstract class MatchRepository {
   Future<List<MatchFixture>> getMatches();
@@ -31,9 +32,6 @@ class MockMatchRepository implements MatchRepository {
         homePoolShare: 0.46,
         drawPoolShare: 0.22,
         awayPoolShare: 0.32,
-        homeTeamWeight: 1.05,
-        drawTeamWeight: 1.24,
-        awayTeamWeight: 1.11,
       ),
       MatchFixture(
         id: 'm2',
@@ -55,9 +53,6 @@ class MockMatchRepository implements MatchRepository {
         homePoolShare: 0.43,
         drawPoolShare: 0.28,
         awayPoolShare: 0.29,
-        homeTeamWeight: 1.02,
-        drawTeamWeight: 1.16,
-        awayTeamWeight: 1.08,
       ),
       MatchFixture(
         id: 'm3',
@@ -73,14 +68,10 @@ class MockMatchRepository implements MatchRepository {
         minSats: 1000,
         maxSats: 6000,
         maintenanceFeeRate: 0.08,
-        earlyBonusPct: 0.0,
         poolTotalSats: 526400,
         homePoolShare: 0.62,
         drawPoolShare: 0.21,
         awayPoolShare: 0.17,
-        homeTeamWeight: 0.95,
-        drawTeamWeight: 1.28,
-        awayTeamWeight: 1.32,
         score: '2 - 1',
         liveMinute: 67,
       ),
@@ -98,11 +89,7 @@ class MockMatchRepository implements MatchRepository {
         minSats: 1000,
         maxSats: 7000,
         maintenanceFeeRate: 0.07,
-        earlyBonusPct: 0.18,
         poolTotalSats: 694500,
-        homePoolShare: 0.34,
-        drawPoolShare: 0.24,
-        awayPoolShare: 0.42,
         score: '1 - 3',
         winningSide: PredictionSide.away,
       ),
@@ -126,9 +113,6 @@ class MockMatchRepository implements MatchRepository {
         homePoolShare: 0.44,
         drawPoolShare: 0.27,
         awayPoolShare: 0.29,
-        homeTeamWeight: 1.03,
-        drawTeamWeight: 1.15,
-        awayTeamWeight: 1.09,
       ),
       MatchFixture(
         id: 'm6',
@@ -144,11 +128,7 @@ class MockMatchRepository implements MatchRepository {
         minSats: 500,
         maxSats: 10000,
         maintenanceFeeRate: 0.09,
-        earlyBonusPct: 0.14,
         poolTotalSats: 1120000,
-        homePoolShare: 0.51,
-        drawPoolShare: 0.23,
-        awayPoolShare: 0.26,
         score: '2 - 0',
         winningSide: PredictionSide.home,
       ),
@@ -187,7 +167,7 @@ class MockMatchRepository implements MatchRepository {
       members: 743,
       accent: 0xFF79B9FF,
       isJoined: true,
-      pinnedFixture: 'Napoli vs Udinese · Live 67\'',
+      pinnedFixture: "Napoli vs Udinese · Live 67'",
       pinnedSummary: 'Live consensus: Home 72% · Score 2 - 1',
     ),
     Club(
@@ -215,14 +195,12 @@ class MockMatchRepository implements MatchRepository {
       weight: 1.31,
       payoutSats: 3144,
       matchWeight: 1.08,
-      teamWeight: 1.00,
       earlyBonusPct: 0.21,
       maintenanceFeeRate: 0.07,
       netPoolSats: 645885,
       poolSharePct: 0.00487,
       score: '1 - 3',
-      settledSummary:
-          'Leverkusen won 1–3. Your base match weight (1.08×) plus early-entry bonus (+21%) gave a 1.31× weighted share of the net pool after the 7% fee.',
+      settledSummary: 'Leverkusen won 1–3. Your weighted share came from the net pool after the 7% fee.',
       submittedAt: DateTime(2026, 12, 18, 12, 14),
     ),
     PredictionClaim(
@@ -235,7 +213,6 @@ class MockMatchRepository implements MatchRepository {
       weight: 1.31,
       payoutSats: 2295,
       matchWeight: 1.15,
-      teamWeight: 1.00,
       earlyBonusPct: 0.14,
       maintenanceFeeRate: 0.09,
       netPoolSats: 1019200,
@@ -245,8 +222,6 @@ class MockMatchRepository implements MatchRepository {
       paidRef: 'ln_wd_6a91f4c08b2e',
       paidAt: DateTime(2026, 12, 17, 23, 8, 44),
       destination: 'lnurl1dp68gurn8ghj7m…p5q9',
-      settledSummary:
-          'Inter won 2–0. Base match weight (1.15×) plus early-entry bonus (+14%) gave a 1.31× weighted share of the net pool after the 9% fee.',
       submittedAt: DateTime(2026, 12, 17, 9, 42),
     ),
     PredictionClaim(
@@ -260,7 +235,6 @@ class MockMatchRepository implements MatchRepository {
       payoutSats: 0,
       matchWeight: 1.04,
       teamWeight: 0.95,
-      earlyBonusPct: 0.19,
       maintenanceFeeRate: 0.08,
       netPoolSats: 484288,
       score: '2 - 1',
@@ -277,7 +251,6 @@ class MockMatchRepository implements MatchRepository {
       payoutSats: 0,
       matchWeight: 0.88,
       teamWeight: 1.15,
-      earlyBonusPct: 0.05,
       maintenanceFeeRate: 0.05,
       netPoolSats: 153900,
       submittedAt: DateTime(2026, 12, 22, 11, 28),
@@ -292,13 +265,158 @@ class MockMatchRepository implements MatchRepository {
       weight: 0.94,
       payoutSats: 0,
       matchWeight: 0.94,
-      teamWeight: 1.00,
-      earlyBonusPct: 0.0,
       maintenanceFeeRate: 0.06,
       score: '0 - 2',
       settledSummary:
-          'Lazio won 0–2. Only winning Away picks shared the net pool after the 6% maintenance fee.',
+          'Lazio won 0–2. Only winning Away picks shared the net pool.',
       submittedAt: DateTime(2026, 12, 16, 17, 50),
     ),
   ];
+}
+
+class MockGozamoRepository implements GozamoRepository {
+  MockGozamoRepository() : _match = MockMatchRepository();
+  final MockMatchRepository _match;
+
+  @override
+  Future<AuthChallenge> createAuthChallenge() async => AuthChallenge(
+    nonce: 'mock-challenge',
+    expiresAt: DateTime.now().add(const Duration(minutes: 5)).toIso8601String(),
+  );
+
+  @override
+  Future<String> verifyAuth({
+    required String pubkey,
+    required String sig,
+    required int createdAt,
+    required int kind,
+    required List<List<dynamic>> tags,
+    required String content,
+    String? npub,
+  }) async => 'mock-sanctum-token';
+
+  @override
+  Future<Map<String, dynamic>> getMe() async => {
+    'pubkey': 'a' * 64,
+    'npub': 'npub1gz7x2k9v0q3l8m5r4w6t2y9u8i7o6p5a4s3d2f1',
+    'stats': {
+      'predictions': 5,
+      'active': 2,
+      'won': 1,
+      'lost': 1,
+      'claimable_sats': 3144,
+    },
+  };
+
+  @override
+  Future<List<MatchFixture>> getMatches({
+    String? status,
+    String? search,
+  }) async {
+    var matches = await _match.getMatches();
+    if (status != null) {
+      matches = matches
+          .where((item) => item.status == MatchStatus.values.byName(status))
+          .toList();
+    }
+    if (search != null && search.trim().isNotEmpty) {
+      final query = search.toLowerCase();
+      matches = matches
+          .where(
+            (item) => '${item.home} ${item.away} ${item.league}'
+                .toLowerCase()
+                .contains(query),
+          )
+          .toList();
+    }
+    return matches;
+  }
+
+  @override
+  Future<MatchFixture> getMatch(String id) async =>
+      (await _match.getMatches()).firstWhere((item) => item.id == id);
+
+  @override
+  Future<PredictionReceipt> createPrediction({
+    required String fixtureId,
+    required PredictionSide side,
+    required PayoutRail rail,
+    required int stakeSats,
+  }) async {
+    final match = await getMatch(fixtureId);
+    final estimate = match.estimatePayout(stakeSats: stakeSats, side: side);
+    return PredictionReceipt(
+      predictionId: 'mock_${DateTime.now().millisecondsSinceEpoch}',
+      paymentRail: rail == PayoutRail.monero ? 'xmr' : 'sats',
+      paymentRequest: rail == PayoutRail.monero
+          ? '4Mock${'x' * 92}'
+          : 'lnbc${stakeSats * 1000}n1mock',
+      expiresAt: DateTime.now()
+          .add(const Duration(minutes: 30))
+          .toIso8601String(),
+      breakdown: {
+        'stake_sats': stakeSats,
+        'fee_bps': (match.maintenanceFeeRate * 10000).round(),
+        'fee_sats': estimate.feeSats,
+        'net_pool_sats': estimate.netContributionSats,
+        'match_weight': match.weight,
+        'early_bonus_pct': (match.earlyBonusPct * 100).round(),
+        'effective_weight': estimate.effectiveWeight,
+      },
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> getPrediction(String id) async => {
+    'id': id,
+    'payment_status': 'active',
+    'claim_status': 'none',
+  };
+
+  @override
+  Future<List<PredictionClaim>> getClaims() => _match.getClaims();
+
+  @override
+  Future<WithdrawalReceipt> withdrawClaim({
+    required String predictionId,
+    required PayoutRail rail,
+    required String destination,
+  }) async => WithdrawalReceipt(
+    predictionId: predictionId,
+    claimStatus: 'claimed',
+    reference: 'mock_${rail.name}_${DateTime.now().millisecondsSinceEpoch}',
+  );
+
+  @override
+  Future<List<Club>> getClubs({String? search}) => _match.getClubs();
+
+  @override
+  Future<void> joinClub(String id) async {}
+
+  @override
+  Future<void> leaveClub(String id) async {}
+
+  @override
+  Future<List<ClubMessage>> getClubMessages(String id) async {
+    final club = (await _match.getClubs()).firstWhere((item) => item.id == id);
+    return [
+      ClubMessage(
+        sender: 'npub1…a81f',
+        time: '18:42',
+        text:
+            '${club.pinnedFixture.split('·').first.trim()} looks great for early weight.',
+        mine: false,
+      ),
+      const ClubMessage(
+        sender: 'You',
+        time: '18:45',
+        text: 'Joined Home · 1,800 sats',
+        mine: true,
+      ),
+    ];
+  }
+
+  @override
+  Future<ClubMessage> postClubMessage(String id, String body) async =>
+      ClubMessage(sender: 'You', time: 'Now', text: body, mine: true);
 }

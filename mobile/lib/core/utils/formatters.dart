@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 /// Shared mock conversion rate used across the prototype.
@@ -10,9 +11,7 @@ const double kMinFeeRate = 0.05;
 const double kMaxFeeRate = 0.10;
 
 /// Convenience text style helper ensuring tabular numerals everywhere.
-TextStyle tabularStyle(
-  TextStyle base,
-) =>
+TextStyle tabularStyle(TextStyle base) =>
     base.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
 String formatInt(int value) {

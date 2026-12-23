@@ -1,15 +1,32 @@
 import 'package:flutter/material.dart';
 
 import '../models/models.dart';
+import '../config/api_config.dart';
+import '../network/api_client.dart';
+import '../repositories/gozamo_repository.dart';
 import '../repositories/mock_repository.dart';
+import '../repositories/remote_gozamo_repository.dart';
 
 /// App-wide prototype state coordinating Signer mode, privacy/Tor settings,
 /// identity backup status, and live in-memory claims updates.
 class AppState extends ChangeNotifier {
-  AppState({MatchRepository? repository})
-      : _repository = repository ?? MockMatchRepository();
+  AppState({GozamoRepository? repository})
+    : _claimsRepository =
+          repository ??
+          (ApiConfig.useMockApi
+              ? MockGozamoRepository()
+              : RemoteGozamoRepository(ApiClient(baseUrl: ApiConfig.baseUrl)));
 
-  final MatchRepository _repository;
+  AppState.withRepository(GozamoRepository repository)
+    : _claimsRepository = repository;
+
+  final GozamoRepository _claimsRepository;
+  String? _lastError;
+  int? _lastErrorStatusCode;
+  bool get isRemote => ApiConfig.useMockApi == false;
+  String? get lastError => _lastError;
+  int? get lastErrorStatusCode => _lastErrorStatusCode;
+  GozamoRepository get repository => _claimsRepository;
 
   SignerMode _signerMode = SignerMode.local;
   bool _torEnabled = true;
@@ -44,14 +61,46 @@ class AppState extends ChangeNotifier {
   Future<void> ensureClaimsLoaded() async {
     if (_claimsLoaded || _claimsLoading) return;
     _claimsLoading = true;
+    _lastError = null;
+    _lastErrorStatusCode = null;
+    notifyListeners();
     try {
-      final fetched = await _repository.getClaims();
+      final fetched = await _claimsRepository.getClaims();
       _claims = List<PredictionClaim>.from(fetched);
       _claimsLoaded = true;
+    } catch (error) {
+      _lastError = error.toString();
+      _lastErrorStatusCode = error is ApiException ? error.statusCode : null;
+      _claims = [];
+      _claimsLoaded = false;
     } finally {
       _claimsLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<void> retryClaims() async {
+    _claimsLoaded = false;
+    await ensureClaimsLoaded();
+  }
+
+  Future<void> authenticateNostr({
+    required String pubkey,
+    required String sig,
+    String? npub,
+  }) async {
+    final challenge = await _claimsRepository.createAuthChallenge();
+    await _claimsRepository.verifyAuth(
+      pubkey: pubkey,
+      sig: sig,
+      createdAt: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      kind: 27235,
+      tags: [
+        ['challenge', challenge.nonce],
+      ],
+      content: challenge.nonce,
+      npub: npub,
+    );
   }
 
   void setTabIndex(int index) {
@@ -95,7 +144,10 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void completeSignUp({required String newNpub, SignerMode mode = SignerMode.local}) {
+  void completeSignUp({
+    required String newNpub,
+    SignerMode mode = SignerMode.local,
+  }) {
     _npub = newNpub;
     _nip05 = 'anon@gozamo.social';
     _signerMode = mode;
@@ -176,6 +228,8 @@ class AppStateScope extends InheritedNotifier<AppState> {
   }
 
   static AppState? maybeOf(BuildContext context) {
-    return context.dependOnInheritedWidgetOfExactType<AppStateScope>()?.notifier;
+    return context
+        .dependOnInheritedWidgetOfExactType<AppStateScope>()
+        ?.notifier;
   }
 }

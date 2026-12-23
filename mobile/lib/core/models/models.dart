@@ -47,7 +47,7 @@ enum SignerMode {
     title: 'Amber',
     shortLabel: 'Amber',
     protocol: 'NIP-55 intent',
-    detail: 'External Android signer',
+    detail: 'External signer · Android only',
     icon: Icons.android_rounded,
   ),
   nbunker(
@@ -166,10 +166,8 @@ class MatchFixture {
     double effectiveWeight,
     int minPayoutSats,
     int maxPayoutSats,
-  }) estimatePayout({
-    required int stakeSats,
-    required PredictionSide side,
-  }) {
+  })
+  estimatePayout({required int stakeSats, required PredictionSide side}) {
     final feeSats = (stakeSats * maintenanceFeeRate).round();
     final netContributionSats = stakeSats - feeSats;
     final effectiveWeight = effectiveWeightFor(side);
@@ -177,14 +175,18 @@ class MatchFixture {
     final netPoolAfterStake =
         ((poolTotalSats + stakeSats) * (1 - maintenanceFeeRate)).round();
     final currentSideShare = poolShareFor(side).clamp(0.10, 0.85);
-    final sidePool = (netPoolAfterStake * currentSideShare) + netContributionSats;
+    final sidePool =
+        (netPoolAfterStake * currentSideShare) + netContributionSats;
     final baseShareRatio = sidePool > 0 ? netContributionSats / sidePool : 0.0;
 
     // Weight-adjusted estimated payout with a realistic ±12% pool-shift band
     final centralPayout = (netPoolAfterStake * baseShareRatio * effectiveWeight)
         .round()
         .clamp(netContributionSats, stakeSats * 8);
-    final low = (centralPayout * 0.88).round().clamp(netContributionSats, centralPayout);
+    final low = (centralPayout * 0.88).round().clamp(
+      netContributionSats,
+      centralPayout,
+    );
     final high = (centralPayout * 1.15).round();
 
     return (
@@ -220,10 +222,7 @@ class Club {
   final String pinnedFixture;
   final String pinnedSummary;
 
-  Club copyWith({
-    bool? isJoined,
-    int? members,
-  }) {
+  Club copyWith({bool? isJoined, int? members}) {
     return Club(
       id: id,
       name: name,

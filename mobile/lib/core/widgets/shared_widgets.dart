@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../models/models.dart';
@@ -245,6 +246,12 @@ class SignerModeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final amberSupported =
+        mode != SignerMode.amber ||
+        defaultTargetPlatform == TargetPlatform.android;
+    final detail = !amberSupported
+        ? 'Android only · use Local key or nbunker'
+        : mode.detail;
     return Card(
       color: active ? AppTheme.activeTint : AppTheme.surface,
       shape: RoundedRectangleBorder(
@@ -256,7 +263,7 @@ class SignerModeTile extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onTap,
+        onTap: amberSupported ? onTap : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
@@ -317,7 +324,7 @@ class SignerModeTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      mode.detail,
+                      detail,
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppTheme.muted,
@@ -447,10 +454,7 @@ class EmptyStateView extends StatelessWidget {
               ),
               if (actionLabel != null && onAction != null) ...[
                 const SizedBox(height: 14),
-                OutlinedButton(
-                  onPressed: onAction,
-                  child: Text(actionLabel!),
-                ),
+                OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
               ],
             ],
           ),

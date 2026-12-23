@@ -295,7 +295,7 @@ class ProfilePage extends StatelessWidget {
                           leading: const Icon(Icons.login),
                           title: const Text('Import or remote sign in'),
                           subtitle: const Text(
-                            'Local nsec, Amber NIP-55, or nbunker NIP-46',
+                            'Local nsec, Amber NIP-55 (Android only), or nbunker NIP-46',
                             style: TextStyle(color: AppTheme.muted),
                           ),
                           trailing: const Icon(Icons.chevron_right),

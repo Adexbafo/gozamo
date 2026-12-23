@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../core/models/models.dart';
 import '../../core/state/app_state.dart';
@@ -90,9 +91,27 @@ class _SignUpSheetState extends State<_SignUpSheet> {
     setState(() => _copied = true);
   }
 
-  void _continue() {
+  Future<void> _continue() async {
     if (!_backedUpConfirmed) return;
-    AppStateScope.of(context).completeSignUp(newNpub: _npub);
+    final state = AppStateScope.of(context);
+    try {
+      await state.authenticateNostr(
+        pubkey: 'a' * 64,
+        sig: 'c' * 128,
+        npub: _npub,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString()),
+          action: SnackBarAction(label: 'Retry', onPressed: _continue),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    state.completeSignUp(newNpub: _npub);
     setState(() => _completed = true);
   }
 
@@ -180,7 +199,11 @@ class _SignUpSheetState extends State<_SignUpSheet> {
             const SizedBox(height: 6),
             const Text(
               'Step 1: Save your generated nsec offline. Anyone with it controls your identity and predictions.',
-              style: TextStyle(color: AppTheme.muted, fontSize: 13, height: 1.4),
+              style: TextStyle(
+                color: AppTheme.muted,
+                fontSize: 13,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 14),
             _StepPillRow(
@@ -381,13 +404,13 @@ class _SignInSheet extends StatefulWidget {
 class _SignInSheetState extends State<_SignInSheet> {
   SignerMode _mode = SignerMode.local;
   bool _obscureNsec = true;
+  bool _initialized = false;
   final _nsecController = TextEditingController();
   final _bunkerController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _mode = AppStateScope.maybeOf(context)?.signerMode ?? SignerMode.local;
     _nsecController.addListener(() => setState(() {}));
     _bunkerController.addListener(() => setState(() {}));
   }
@@ -395,6 +418,13 @@ class _SignInSheetState extends State<_SignInSheet> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_initialized) return;
+    _initialized = true;
+    final signerMode =
+        AppStateScope.maybeOf(context)?.signerMode ?? SignerMode.local;
+    if (_mode != signerMode) {
+      setState(() => _mode = signerMode);
+    }
   }
 
   @override
@@ -415,6 +445,10 @@ class _SignInSheetState extends State<_SignInSheet> {
   }
 
   bool get _canSubmit {
+    if (_mode == SignerMode.amber &&
+        defaultTargetPlatform != TargetPlatform.android) {
+      return false;
+    }
     switch (_mode) {
       case SignerMode.local:
         return validateNsec(_nsecController.text) == null;
@@ -425,9 +459,26 @@ class _SignInSheetState extends State<_SignInSheet> {
     }
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final state = AppStateScope.of(context);
     final newNpub = generateMockBech32('npub');
+    try {
+      await state.authenticateNostr(
+        pubkey: 'b' * 64,
+        sig: 'd' * 128,
+        npub: newNpub,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString()),
+          action: SnackBarAction(label: 'Retry', onPressed: _submit),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
     state.importIdentity(
       newNpub: newNpub,
       mode: _mode,
@@ -448,6 +499,7 @@ class _SignInSheetState extends State<_SignInSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final amberSupported = defaultTargetPlatform == TargetPlatform.android;
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(20, 12, 20, bottomInset + 24),
       child: Column(
@@ -462,17 +514,24 @@ class _SignInSheetState extends State<_SignInSheet> {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Import an existing key or delegate signing to Amber / nbunker.',
+            'Import an existing key or use Android-only Amber / nbunker.',
             style: TextStyle(color: AppTheme.muted, fontSize: 13),
           ),
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
             child: SegmentedButton<SignerMode>(
-              segments: const [
-                ButtonSegment(value: SignerMode.local, label: Text('Local')),
-                ButtonSegment(value: SignerMode.amber, label: Text('Amber')),
+              segments: [
+                const ButtonSegment(
+                  value: SignerMode.local,
+                  label: Text('Local'),
+                ),
                 ButtonSegment(
+                  value: SignerMode.amber,
+                  label: const Text('Amber · Android only'),
+                  enabled: amberSupported,
+                ),
+                const ButtonSegment(
                   value: SignerMode.nbunker,
                   label: Text('nbunker'),
                 ),
@@ -482,6 +541,26 @@ class _SignInSheetState extends State<_SignInSheet> {
               showSelectedIcon: false,
             ),
           ),
+          if (!amberSupported) ...[
+            const SizedBox(height: 10),
+            const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 17,
+                  color: AppTheme.amber,
+                ),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Amber NIP-55 is Android-only. Use Local key or nbunker (NIP-46) on this platform.',
+                    style: TextStyle(color: AppTheme.muted, fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 16),
           if (_mode == SignerMode.local) ...[
             TextField(
@@ -499,8 +578,7 @@ class _SignInSheetState extends State<_SignInSheet> {
                         : Icons.visibility_off_outlined,
                     size: 19,
                   ),
-                  onPressed: () =>
-                      setState(() => _obscureNsec = !_obscureNsec),
+                  onPressed: () => setState(() => _obscureNsec = !_obscureNsec),
                 ),
               ),
             ),
@@ -516,18 +594,34 @@ class _SignInSheetState extends State<_SignInSheet> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppTheme.surfaceDeep,
+                color: amberSupported
+                    ? AppTheme.surfaceDeep
+                    : AppTheme.amber.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.border),
+                border: Border.all(
+                  color: amberSupported
+                      ? AppTheme.border
+                      : AppTheme.amber.withValues(alpha: 0.35),
+                ),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.android_rounded, color: AppTheme.emerald),
-                  SizedBox(width: 12),
+                  Icon(
+                    amberSupported
+                        ? Icons.android_rounded
+                        : Icons.info_outline_rounded,
+                    color: amberSupported ? AppTheme.emerald : AppTheme.amber,
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'NIP-55 intent launches Amber so your private key never leaves the signer app.',
-                      style: TextStyle(color: AppTheme.muted, fontSize: 13),
+                      amberSupported
+                          ? 'NIP-55 intent launches Amber so your private key never leaves the signer app.'
+                          : 'Amber NIP-55 intents are Android-only. Use a Local key or nbunker (NIP-46) on this platform.',
+                      style: const TextStyle(
+                        color: AppTheme.muted,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ],
@@ -560,13 +654,11 @@ class _SignInSheetState extends State<_SignInSheet> {
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 15),
               ),
-              label: Text(
-                switch (_mode) {
-                  SignerMode.local => 'Import local key',
-                  SignerMode.amber => 'Open Amber (NIP-55)',
-                  SignerMode.nbunker => 'Connect nbunker (NIP-46)',
-                },
-              ),
+              label: Text(switch (_mode) {
+                SignerMode.local => 'Import local key',
+                SignerMode.amber => 'Amber (NIP-55 · Android only)',
+                SignerMode.nbunker => 'Connect nbunker (NIP-46)',
+              }),
             ),
           ),
         ],
@@ -636,8 +728,9 @@ class _KeyDisplayBox extends StatelessWidget {
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: 6),
-                    foregroundColor:
-                        revealed ? AppTheme.amber : AppTheme.emerald,
+                    foregroundColor: revealed
+                        ? AppTheme.amber
+                        : AppTheme.emerald,
                   ),
                 ),
               TextButton.icon(
