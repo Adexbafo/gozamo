@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GoZaMo
+Comment=GoZaMo
+Exec=gozamo
+Icon=gozamo
+Terminal=false
+Categories=Game;
