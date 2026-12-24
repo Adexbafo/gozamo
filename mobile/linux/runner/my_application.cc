@@ -1,9 +1,7 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
-#ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
-#endif
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -15,27 +13,40 @@ struct _MyApplication {
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
 static void set_window_icon(GtkWindow* window) {
-  g_autoptr(GError) error = nullptr;
-  g_autofree gchar* executable =
-      g_file_read_link("/proc/self/exe", &error);
-
-  if (executable != nullptr) {
-    g_autofree gchar* executable_dir = g_path_get_dirname(executable);
-    g_autofree gchar* bundled_icon = g_build_filename(
-        executable_dir, "data", "flutter_assets", "assets", "branding",
-        "gozamo_logo.png", nullptr);
-    if (g_file_test(bundled_icon, G_FILE_TEST_IS_REGULAR)) {
-      gtk_window_set_icon_from_file(window, bundled_icon, nullptr);
-      return;
-    }
+  if (window == nullptr) {
+    return;
   }
 
-  g_autofree gchar* cwd = g_get_current_dir();
-  g_autofree gchar* cwd_icon = g_build_filename(
-      cwd, "data", "flutter_assets", "assets", "branding",
+  g_autoptr(GError) error = nullptr;
+  g_autofree gchar* executable = nullptr;
+  executable =
+      g_file_read_link("/proc/self/exe", &error);
+
+  if (executable == nullptr) {
+    return;
+  }
+
+  g_autofree gchar* executable_dir = nullptr;
+  executable_dir = g_path_get_dirname(executable);
+  if (executable_dir == nullptr) {
+    return;
+  }
+
+  g_autofree gchar* bundled_icon = nullptr;
+  bundled_icon = g_build_filename(
+      executable_dir, "data", "flutter_assets", "assets", "branding",
       "gozamo_logo.png", nullptr);
-  if (g_file_test(cwd_icon, G_FILE_TEST_IS_REGULAR)) {
-    gtk_window_set_icon_from_file(window, cwd_icon, nullptr);
+  if (bundled_icon == nullptr) {
+    return;
+  }
+
+  if (g_file_test(bundled_icon, G_FILE_TEST_IS_REGULAR)) {
+    g_autoptr(GError) icon_error = nullptr;
+    if (!gtk_window_set_icon_from_file(window, bundled_icon, &icon_error)) {
+      g_warning("Failed to set GoZaMo window icon: %s",
+                icon_error != nullptr ? icon_error->message : "unknown error");
+    }
+    gtk_window_set_icon_name(window, "gozamo");
   }
 }
 
@@ -167,6 +178,7 @@ MyApplication* my_application_new() {
   // corresponding .desktop file. This ensures better integration by allowing
   // the application to be recognized beyond its binary name.
   g_set_prgname(APPLICATION_ID);
+  gdk_set_program_class("GoZaMo");
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",

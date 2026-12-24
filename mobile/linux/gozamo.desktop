@@ -2,7 +2,8 @@
 Type=Application
 Name=GoZaMo
 Comment=GoZaMo
-Exec=gozamo
+Exec=gozamo %U
 Icon=gozamo
 Terminal=false
 Categories=Game;
+StartupWMClass=GoZaMo
