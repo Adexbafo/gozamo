@@ -21,7 +21,7 @@ class PredictionFeatureTest extends TestCase
             'fee_bps' => 750, 'base_weight' => 1.1250, 'early_bonus_pct' => 12,
         ]);
         $user = User::create(['pubkey' => str_repeat('d', 64)]);
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['*']);
 
         $this->postJson("/api/v1/fixtures/{$fixture->id}/predictions", [
             'side' => 'home', 'rail' => 'sats', 'stake_sats' => 499,

@@ -39,14 +39,20 @@ class ClaimPayoutSheet extends StatefulWidget {
 class _ClaimPayoutSheetState extends State<ClaimPayoutSheet> {
   PayoutRail _rail = PayoutRail.lightning;
   bool _useLnurl = false;
+  bool _useLud16 = false;
+  bool _useManualOverride = false;
+  bool _confirmingDestination = false;
   bool _submitting = false;
   bool _submitted = false;
   bool _nwcPromptDismissed = false;
+  PayoutRoutePreview? _routePreview;
+  bool _routeLoading = true;
   String? _receiptRef;
   DateTime? _receiptTime;
   String? _receiptDestination;
 
   final _bolt11Controller = TextEditingController();
+  final _lud16Controller = TextEditingController();
   final _xmrController = TextEditingController();
   late final String _mockLnurl;
 
@@ -62,20 +68,64 @@ class _ClaimPayoutSheetState extends State<ClaimPayoutSheet> {
     super.initState();
     _mockLnurl = buildMockLnurlWithdraw(_totalSats, widget.claim?.id ?? 'all');
     _bolt11Controller.addListener(() => setState(() {}));
+    _lud16Controller.addListener(() => setState(() {}));
     _xmrController.addListener(() => setState(() {}));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadPayoutRoute());
+  }
+
+  Future<void> _loadPayoutRoute() async {
+    if (!mounted || _alreadyClaimed) {
+      if (mounted) setState(() => _routeLoading = false);
+      return;
+    }
+    final state = AppStateScope.of(context);
+    if (state.moneroSubaddress.isNotEmpty && _xmrController.text.isEmpty) {
+      _xmrController.text = state.moneroSubaddress;
+    }
+    try {
+      final preview = await state.resolvePayoutRoute();
+      if (!mounted) return;
+      setState(() {
+        _routePreview = preview;
+        _routeLoading = false;
+        if (!preview.isPayable) {
+          _useManualOverride = true;
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _routePreview = const PayoutRoutePreview(
+          kind: PayoutRouteKind.manualFallback,
+          source: 'Manual destination required',
+          isPayable: false,
+          message:
+              'Could not probe a Lightning Address. Enter a lud16 address, BOLT11 invoice, or Monero subaddress.',
+        );
+        _routeLoading = false;
+        _useManualOverride = true;
+      });
+    }
   }
 
   @override
   void dispose() {
     _bolt11Controller.dispose();
+    _lud16Controller.dispose();
     _xmrController.dispose();
     super.dispose();
   }
 
   String? get _lightningValidationError {
-    if (_useLnurl) return null;
+    if (_useLnurl || _useLud16) return null;
     if (_bolt11Controller.text.isEmpty) return null;
     return validateBolt11Invoice(_bolt11Controller.text);
+  }
+
+  String? get _lud16ValidationError {
+    if (!_useLud16) return null;
+    if (_lud16Controller.text.isEmpty) return null;
+    return validateLightningAddress(_lud16Controller.text);
   }
 
   String? get _moneroValidationError {
@@ -83,10 +133,40 @@ class _ClaimPayoutSheetState extends State<ClaimPayoutSheet> {
     return validateMoneroAddress(_xmrController.text);
   }
 
+  bool get _usingAutoRoute =>
+      !_useManualOverride &&
+      _routePreview != null &&
+      _routePreview!.isPayable &&
+      _routePreview!.destination != null;
+
+  String get _resolvedDestination {
+    if (_usingAutoRoute) return _routePreview!.destination!;
+    if (_rail == PayoutRail.lightning) {
+      if (_useLud16) return _lud16Controller.text.trim();
+      if (_useLnurl) return _mockLnurl;
+      return _bolt11Controller.text.trim();
+    }
+    return _xmrController.text.trim();
+  }
+
+  String get _resolvedRouteLabel {
+    if (_usingAutoRoute) return _routePreview!.source;
+    if (_rail == PayoutRail.lightning) {
+      if (_useLud16) return 'Lightning Address (lud16)';
+      if (_useLnurl) return 'LNURL-withdraw';
+      return 'BOLT11 Invoice';
+    }
+    return 'Monero subaddress (XMR)';
+  }
+
   bool get _canSubmit {
     if (_submitting || _totalSats <= 0) return false;
+    if (_usingAutoRoute) return true;
     if (_rail == PayoutRail.lightning) {
       if (_useLnurl) return true;
+      if (_useLud16) {
+        return validateLightningAddress(_lud16Controller.text) == null;
+      }
       return validateBolt11Invoice(_bolt11Controller.text) == null;
     }
     return validateMoneroAddress(_xmrController.text) == null;
@@ -94,26 +174,29 @@ class _ClaimPayoutSheetState extends State<ClaimPayoutSheet> {
 
   Future<void> _submitClaim() async {
     if (!_canSubmit) return;
+    if (!_confirmingDestination) {
+      setState(() => _confirmingDestination = true);
+      return;
+    }
     final state = AppStateScope.of(context);
     setState(() => _submitting = true);
     final now = DateTime.now();
-    final destination = _rail == PayoutRail.lightning
-        ? (_useLnurl ? _mockLnurl : _bolt11Controller.text.trim())
-        : _xmrController.text.trim();
+    final destination = _resolvedDestination;
+    final submitRail = _usingAutoRoute ? PayoutRail.lightning : _rail;
     String ref = '';
     try {
       if (_isBatch) {
         for (final claim in widget.pendingClaims) {
           final receipt = await state.repository.withdrawClaim(
             predictionId: claim.id,
-            rail: _rail,
+            rail: submitRail,
             destination: destination,
           );
           ref = receipt.reference;
         }
         ref = generateMockRef('withdraw');
         state.markAllPendingClaimed(
-          rail: _rail,
+          rail: submitRail,
           ref: ref,
           destination: destination,
           paidAt: now,
@@ -121,13 +204,13 @@ class _ClaimPayoutSheetState extends State<ClaimPayoutSheet> {
       } else {
         final receipt = await state.repository.withdrawClaim(
           predictionId: widget.claim!.id,
-          rail: _rail,
+          rail: submitRail,
           destination: destination,
         );
         ref = receipt.reference;
         state.markClaimClaimed(
           claimId: widget.claim!.id,
-          rail: _rail,
+          rail: submitRail,
           ref: ref,
           destination: destination,
           paidAt: now,
@@ -313,88 +396,184 @@ class _ClaimPayoutSheetState extends State<ClaimPayoutSheet> {
           ),
         ),
         const SizedBox(height: 16),
-        if (!AppStateScope.of(context).hasNwcConnection &&
-            !_nwcPromptDismissed &&
-            _rail == PayoutRail.lightning) ...[
-          NwcPrompt(
-            onConnect: () {
-              Navigator.pop(context);
-              AppStateScope.of(context).setTabIndex(3);
-            },
-            onManual: () => setState(() => _nwcPromptDismissed = true),
+        if (_routeLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                SizedBox(width: 10),
+                Text(
+                  'Checking payout route (lud16 / NIP-05)…',
+                  style: TextStyle(color: AppTheme.muted, fontSize: 12.5),
+                ),
+              ],
+            ),
+          )
+        else if (_routePreview != null) ...[
+          _PayoutRouteBanner(
+            preview: _routePreview!,
+            usingAutoRoute: _usingAutoRoute,
+            onToggleManual: _routePreview!.isPayable
+                ? () => setState(() {
+                    _useManualOverride = !_useManualOverride;
+                    _confirmingDestination = false;
+                  })
+                : null,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
         ],
-        const Text(
-          'PAYOUT RAIL',
-          style: TextStyle(
-            fontSize: 11,
-            letterSpacing: 0.9,
-            color: AppTheme.muted,
-            fontWeight: FontWeight.w900,
+        if (_confirmingDestination) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppTheme.activeTint,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppTheme.activeBorder),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'CONFIRM PAYOUT DESTINATION',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    letterSpacing: 0.8,
+                    color: AppTheme.emerald,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _RowItem('Route', _resolvedRouteLabel),
+                _RowItem(
+                  'Amount',
+                  _usingAutoRoute || _rail == PayoutRail.lightning
+                      ? formatSats(_totalSats)
+                      : formatXmr(_totalSats),
+                  valueColor: AppTheme.emerald,
+                ),
+                const SizedBox(height: 6),
+                SelectableText(
+                  _resolvedDestination,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 12,
+                    color: Color(0xFFF2F7F5),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          width: double.infinity,
-          child: SegmentedButton<PayoutRail>(
-            segments: const [
-              ButtonSegment(
-                value: PayoutRail.lightning,
-                icon: Icon(Icons.bolt, size: 17),
-                label: Text('Claim Sats'),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _submitting
+                      ? null
+                      : () => setState(() => _confirmingDestination = false),
+                  child: const Text('Edit'),
+                ),
               ),
-              ButtonSegment(
-                value: PayoutRail.monero,
-                icon: Icon(Icons.currency_exchange, size: 16),
-                label: Text('Claim XMR'),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _canSubmit ? _submitClaim : null,
+                  icon: _submitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppTheme.obsidian,
+                          ),
+                        )
+                      : const Icon(Icons.check_circle_outline, size: 18),
+                  label: Text(_submitting ? 'Sending…' : 'Confirm & claim'),
+                ),
               ),
             ],
-            selected: {_rail},
-            onSelectionChanged: (v) => setState(() => _rail = v.first),
-            showSelectedIcon: false,
           ),
-        ),
-        const SizedBox(height: 16),
-        if (_rail == PayoutRail.lightning)
-          _buildLightningSection(context)
-        else
-          _buildMoneroSection(context),
-        const SizedBox(height: 18),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: _canSubmit ? _submitClaim : null,
-            icon: _submitting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppTheme.obsidian,
-                    ),
-                  )
-                : Icon(
-                    _rail == PayoutRail.lightning
-                        ? Icons.bolt
-                        : Icons.currency_exchange,
-                  ),
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 15),
+        ] else ...[
+          if (!_usingAutoRoute) ...[
+            if (!AppStateScope.of(context).hasNwcConnection &&
+                !_nwcPromptDismissed &&
+                _rail == PayoutRail.lightning) ...[
+              NwcPrompt(
+                onConnect: () {
+                  Navigator.pop(context);
+                  AppStateScope.of(context).setTabIndex(3);
+                },
+                onManual: () => setState(() => _nwcPromptDismissed = true),
+              ),
+              const SizedBox(height: 16),
+            ],
+            const Text(
+              'PAYOUT RAIL',
+              style: TextStyle(
+                fontSize: 11,
+                letterSpacing: 0.9,
+                color: AppTheme.muted,
+                fontWeight: FontWeight.w900,
+              ),
             ),
-            label: Text(
-              _submitting
-                  ? 'Sending payout…'
-                  : _rail == PayoutRail.lightning
-                  ? 'Claim ${formatSats(_totalSats)}'
-                  : 'Claim ${formatXmr(_totalSats)}',
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                fontFeatures: AppTheme.tabularFigures,
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<PayoutRail>(
+                segments: const [
+                  ButtonSegment(
+                    value: PayoutRail.lightning,
+                    icon: Icon(Icons.bolt, size: 17),
+                    label: Text('Claim Sats'),
+                  ),
+                  ButtonSegment(
+                    value: PayoutRail.monero,
+                    icon: Icon(Icons.currency_exchange, size: 16),
+                    label: Text('Claim XMR'),
+                  ),
+                ],
+                selected: {_rail},
+                onSelectionChanged: (v) => setState(() => _rail = v.first),
+                showSelectedIcon: false,
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (_rail == PayoutRail.lightning)
+              _buildLightningSection(context)
+            else
+              _buildMoneroSection(context),
+          ],
+          const SizedBox(height: 18),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _canSubmit ? _submitClaim : null,
+              icon: Icon(
+                _usingAutoRoute || _rail == PayoutRail.lightning
+                    ? Icons.bolt
+                    : Icons.currency_exchange,
+              ),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 15),
+              ),
+              label: Text(
+                _usingAutoRoute || _rail == PayoutRail.lightning
+                    ? 'Review claim (${formatSats(_totalSats)})'
+                    : 'Review claim (${formatXmr(_totalSats)})',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: AppTheme.tabularFigures,
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -412,19 +591,41 @@ class _ClaimPayoutSheetState extends State<ClaimPayoutSheet> {
           children: [
             ChoiceChip(
               showCheckmark: false,
-              selected: !_useLnurl,
-              onSelected: (_) => setState(() => _useLnurl = false),
+              selected: !_useLnurl && !_useLud16,
+              onSelected: (_) => setState(() {
+                _useLnurl = false;
+                _useLud16 = false;
+              }),
               label: const Text('BOLT11 Invoice'),
               selectedColor: AppTheme.emerald,
               labelStyle: TextStyle(
-                color: !_useLnurl ? AppTheme.obsidian : AppTheme.muted,
+                color: !_useLnurl && !_useLud16
+                    ? AppTheme.obsidian
+                    : AppTheme.muted,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            ChoiceChip(
+              showCheckmark: false,
+              selected: _useLud16,
+              onSelected: (_) => setState(() {
+                _useLnurl = false;
+                _useLud16 = true;
+              }),
+              label: const Text('Lightning Address (lud16)'),
+              selectedColor: AppTheme.emerald,
+              labelStyle: TextStyle(
+                color: _useLud16 ? AppTheme.obsidian : AppTheme.muted,
                 fontWeight: FontWeight.w800,
               ),
             ),
             ChoiceChip(
               showCheckmark: false,
               selected: _useLnurl,
-              onSelected: (_) => setState(() => _useLnurl = true),
+              onSelected: (_) => setState(() {
+                _useLnurl = true;
+                _useLud16 = false;
+              }),
               label: const Text('LNURL-withdraw'),
               selectedColor: AppTheme.emerald,
               labelStyle: TextStyle(
@@ -435,7 +636,26 @@ class _ClaimPayoutSheetState extends State<ClaimPayoutSheet> {
           ],
         ),
         const SizedBox(height: 12),
-        if (!_useLnurl) ...[
+        if (_useLud16) ...[
+          TextField(
+            controller: _lud16Controller,
+            autocorrect: false,
+            decoration: InputDecoration(
+              labelText: 'Lightning Address (lud16)',
+              hintText: 'pay@wallet.com',
+              errorText: _lud16ValidationError,
+              suffixIcon:
+                  _lud16Controller.text.isNotEmpty &&
+                      _lud16ValidationError == null
+                  ? const Icon(
+                      Icons.check_circle,
+                      color: AppTheme.emerald,
+                      size: 18,
+                    )
+                  : null,
+            ),
+          ),
+        ] else if (!_useLnurl) ...[
           TextField(
             controller: _bolt11Controller,
             maxLines: 2,
@@ -813,6 +1033,75 @@ class _CopyableField extends StatelessWidget {
               copyWithFeedback(context, value, message: 'Copied to clipboard'),
         ),
       ],
+    );
+  }
+}
+
+class _PayoutRouteBanner extends StatelessWidget {
+  const _PayoutRouteBanner({
+    required this.preview,
+    required this.usingAutoRoute,
+    this.onToggleManual,
+  });
+
+  final PayoutRoutePreview preview;
+  final bool usingAutoRoute;
+  final VoidCallback? onToggleManual;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = preview.isPayable ? AppTheme.emerald : AppTheme.amber;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: StatusBadge(
+                  label: preview.badgeLabel,
+                  color: color,
+                  icon: preview.isPayable
+                      ? Icons.route_rounded
+                      : Icons.edit_location_alt_outlined,
+                ),
+              ),
+              if (onToggleManual != null)
+                TextButton(
+                  onPressed: onToggleManual,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
+                  child: Text(usingAutoRoute ? 'Use manual' : 'Use auto'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (preview.destination != null)
+            Text(
+              preview.destination!,
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+                color: Color(0xFFF2F7F5),
+              ),
+            ),
+          const SizedBox(height: 3),
+          Text(
+            preview.message,
+            style: const TextStyle(color: AppTheme.muted, fontSize: 12),
+          ),
+        ],
+      ),
     );
   }
 }

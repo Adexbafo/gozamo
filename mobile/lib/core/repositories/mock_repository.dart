@@ -299,6 +299,9 @@ class MockGozamoRepository implements GozamoRepository {
   Future<Map<String, dynamic>> getMe() async => {
     'pubkey': 'a' * 64,
     'npub': 'npub1gz7x2k9v0q3l8m5r4w6t2y9u8i7o6p5a4s3d2f1',
+    'nip05': 'you@gozamo.social',
+    'nip05_status': 'unverified',
+    'lud16': null,
     'stats': {
       'predictions': 5,
       'active': 2,
@@ -307,6 +310,80 @@ class MockGozamoRepository implements GozamoRepository {
       'claimable_sats': 3144,
     },
   };
+
+  @override
+  Future<Map<String, dynamic>> updateProfile({
+    String? nip05,
+    String? lud16,
+  }) async => {
+    'nip05': nip05,
+    'lud16': lud16,
+  };
+
+  @override
+  Future<Nip05VerificationResult> verifyNip05(String nip05) async {
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    final trimmed = nip05.trim().toLowerCase();
+    if (!trimmed.contains('@') ||
+        trimmed.endsWith('.invalid') ||
+        trimmed.startsWith('fail@')) {
+      return Nip05VerificationResult(
+        verified: false,
+        status: Nip05Status.failed,
+        nip05: trimmed,
+        error: 'Pubkey mismatch or /.well-known/nostr.json unreachable.',
+      );
+    }
+    return Nip05VerificationResult(
+      verified: true,
+      status: Nip05Status.verified,
+      nip05: trimmed,
+    );
+  }
+
+  @override
+  Future<PayoutRoutePreview> resolvePayoutRoute({
+    String? lud16,
+    String? nip05,
+  }) async {
+    final cleanLud16 = (lud16 ?? '').trim().toLowerCase();
+    if (cleanLud16.contains('@') && !cleanLud16.endsWith('.invalid')) {
+      return PayoutRoutePreview(
+        kind: PayoutRouteKind.lud16,
+        source: 'Explicit Lightning Address (lud16)',
+        destination: cleanLud16,
+        isPayable: true,
+        callback:
+            'https://${cleanLud16.split('@').last}/lnurlp/${cleanLud16.split('@').first}/callback',
+        message:
+            'Payout will route to your explicit Lightning Address (lud16).',
+      );
+    }
+
+    final cleanNip05 = (nip05 ?? '').trim().toLowerCase();
+    if (cleanNip05.contains('@') &&
+        !cleanNip05.endsWith('.invalid') &&
+        !cleanNip05.startsWith('noln@')) {
+      return PayoutRoutePreview(
+        kind: PayoutRouteKind.nip05Lnurlp,
+        source: 'NIP-05 LNURL-pay endpoint',
+        destination: cleanNip05,
+        isPayable: true,
+        callback:
+            'https://${cleanNip05.split('@').last}/lnurlp/${cleanNip05.split('@').first}/callback',
+        message:
+            'No lud16 set; resolved a valid LNURL-pay endpoint from your NIP-05 identifier.',
+      );
+    }
+
+    return const PayoutRoutePreview(
+      kind: PayoutRouteKind.manualFallback,
+      source: 'Manual destination required',
+      isPayable: false,
+      message:
+          'No payable Lightning Address or NIP-05 LNURL-pay endpoint found. Enter a Lightning Address (lud16), BOLT11 invoice, or optional Monero subaddress.',
+    );
+  }
 
   @override
   Future<List<MatchFixture>> getMatches({

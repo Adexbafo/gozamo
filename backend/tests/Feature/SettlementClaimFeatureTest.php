@@ -41,7 +41,7 @@ class SettlementClaimFeatureTest extends TestCase
         $this->assertSame('lost', $loser->fresh()->payment_status);
         $this->assertGreaterThan(0, $winner->fresh()->payout_sats);
 
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['*']);
         $this->postJson("/api/v1/claims/{$winner->id}/withdraw", [
             'rail' => 'sats',
             'destination' => 'lnbc100n1mockvalid',
@@ -68,7 +68,7 @@ class SettlementClaimFeatureTest extends TestCase
             'match_weight' => 1.0, 'early_bonus_pct' => 10, 'effective_weight' => 1.1,
             'payment_status' => 'won', 'claim_status' => 'pending_claim', 'payout_sats' => 1395,
         ]);
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['*']);
 
         $this->postJson("/api/v1/claims/{$prediction->id}/withdraw", [
             'rail' => 'xmr',
@@ -91,7 +91,7 @@ class SettlementClaimFeatureTest extends TestCase
             'match_weight' => 1.0, 'early_bonus_pct' => 10, 'effective_weight' => 1.1,
             'payment_status' => 'won', 'claim_status' => 'pending_claim', 'payout_sats' => 1395,
         ]);
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['*']);
 
         $this->postJson("/api/v1/claims/{$prediction->id}/withdraw", [
             'rail' => 'sats',
@@ -125,7 +125,7 @@ class SettlementClaimFeatureTest extends TestCase
             'match_weight' => 1.0, 'early_bonus_pct' => 10, 'effective_weight' => 1.1,
             'payment_status' => 'won', 'claim_status' => 'pending_claim', 'payout_sats' => 1395,
         ]);
-        Sanctum::actingAs($other);
+        Sanctum::actingAs($other, ['*']);
 
         $this->postJson("/api/v1/claims/{$prediction->id}/withdraw", [
             'rail' => 'sats',

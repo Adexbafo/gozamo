@@ -48,6 +48,75 @@ class RemoteGozamoRepository implements GozamoRepository {
       Map<String, dynamic>.from((await client.get('/me'))['user'] as Map);
 
   @override
+  Future<Map<String, dynamic>> updateProfile({
+    String? nip05,
+    String? lud16,
+  }) async {
+    final json = await client.post(
+      '/me',
+      body: {
+        '_method': 'PATCH',
+        'nip05': ?nip05,
+        'lud16': ?lud16,
+      },
+    );
+    return Map<String, dynamic>.from(json['user'] as Map);
+  }
+
+  @override
+  Future<Nip05VerificationResult> verifyNip05(String nip05) async {
+    final json = await client.post(
+      '/me/nip05/verify',
+      body: {'nip05': nip05},
+    );
+    final rawStatus = json['status']?.toString() ?? 'failed';
+    final status = rawStatus == 'verified'
+        ? Nip05Status.verified
+        : rawStatus == 'unverified'
+        ? Nip05Status.unverified
+        : Nip05Status.failed;
+    return Nip05VerificationResult(
+      verified: json['verified'] == true,
+      status: status,
+      nip05: json['nip05']?.toString() ?? nip05,
+      error: json['error']?.toString(),
+    );
+  }
+
+  @override
+  Future<PayoutRoutePreview> resolvePayoutRoute({
+    String? lud16,
+    String? nip05,
+  }) async {
+    final json = await client.get(
+      '/claims/payout-route',
+      query: {
+        if (lud16 != null && lud16.isNotEmpty) 'lud16': lud16,
+        if (nip05 != null && nip05.isNotEmpty) 'nip05': nip05,
+      },
+    );
+    final route = Map<String, dynamic>.from(json['payout_route'] as Map);
+    final kind = switch (route['route']?.toString()) {
+      'lud16' => PayoutRouteKind.lud16,
+      'nip05_lnurlp' => PayoutRouteKind.nip05Lnurlp,
+      _ => PayoutRouteKind.manualFallback,
+    };
+    return PayoutRoutePreview(
+      kind: kind,
+      source: route['source']?.toString() ?? 'Manual destination required',
+      destination: route['destination']?.toString(),
+      callback: route['callback']?.toString(),
+      isPayable: route['is_payable'] == true,
+      message: route['message']?.toString() ?? '',
+      fallbackOptions:
+          (route['fallback_options'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const ['lud16', 'bolt11', 'xmr'],
+    );
+  }
+
+  @override
   Future<List<MatchFixture>> getMatches({
     String? status,
     String? search,

@@ -5,20 +5,26 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Club;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class ClubController extends Controller
 {
     public function index(Request $request)
     {
         $request->validate(['search' => ['nullable', 'string', 'max:100']]);
+        $user = $request->user() ?? Auth::guard('sanctum')->user();
+
         $clubs = Club::query()
-            ->when($request->filled('search'), fn ($query) => $query->where('name', 'like', '%'.$request->input('search').'%'))
+            ->when($request->filled('search'), function ($query) use ($request) {
+                $escaped = addcslashes((string) $request->input('search'), '\\%_');
+                $query->where('name', 'like', '%'.$escaped.'%');
+            })
             ->withCount('members')
             ->latest()
             ->get()
-            ->map(function (Club $club) use ($request) {
-                $club->setAttribute('is_joined', $request->user()
-                    ? $club->members()->whereKey($request->user()->id)->exists()
+            ->map(function (Club $club) use ($user) {
+                $club->setAttribute('is_joined', $user
+                    ? $club->members()->whereKey($user->id)->exists()
                     : false);
 
                 return $club;
@@ -43,7 +49,11 @@ class ClubController extends Controller
 
     public function messages(Club $club)
     {
-        $messages = $club->messages()->with('user:id,pubkey,npub')->latest()->limit(100)->get();
+        $messages = $club->messages()
+            ->with('user:id,pubkey,npub,nip05,nip05_status')
+            ->latest()
+            ->limit(100)
+            ->get();
 
         return response()->json(['messages' => $messages]);
     }
@@ -59,6 +69,6 @@ class ClubController extends Controller
             'pinned' => false,
         ]);
 
-        return response()->json(['message' => $message->load('user:id,pubkey,npub')], 201);
+        return response()->json(['message' => $message->load('user:id,pubkey,npub,nip05,nip05_status')], 201);
     }
 }

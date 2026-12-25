@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AuthenticateNostrOrSanctum;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,9 +14,22 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->alias([
+            'auth.api' => AuthenticateNostrOrSanctum::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash([
+            'nsec',
+            'nwc',
+            'nwc_uri',
+            'mnemonic',
+            'seed',
+            'seed_phrase',
+            'private_key',
+            'sig',
+            'token',
+        ]);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

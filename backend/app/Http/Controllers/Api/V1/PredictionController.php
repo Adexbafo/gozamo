@@ -19,6 +19,13 @@ class PredictionController extends Controller
             'rail' => ['required', 'in:sats,xmr'],
             'stake_sats' => ['required', 'integer', 'min:1'],
         ]);
+
+        if ($fixture->status === 'settled') {
+            throw ValidationException::withMessages([
+                'fixture' => 'Predictions are closed for settled fixtures.',
+            ]);
+        }
+
         if ($data['stake_sats'] < $fixture->min_sats || $data['stake_sats'] > $fixture->max_sats) {
             throw ValidationException::withMessages([
                 'stake_sats' => "Stake must be between {$fixture->min_sats} and {$fixture->max_sats} sats.",
@@ -27,6 +34,12 @@ class PredictionController extends Controller
 
         $prediction = DB::transaction(function () use ($fixture, $request, $data, $gateway) {
             $fixture = Fixture::query()->lockForUpdate()->findOrFail($fixture->id);
+            if ($fixture->status === 'settled') {
+                throw ValidationException::withMessages([
+                    'fixture' => 'Predictions are closed for settled fixtures.',
+                ]);
+            }
+
             $feeSats = (int) round($data['stake_sats'] * $fixture->fee_bps / 10000);
             $netPoolSats = $data['stake_sats'] - $feeSats;
             $matchWeight = (float) $fixture->base_weight;
@@ -89,9 +102,38 @@ class PredictionController extends Controller
 
     public function webhook(Request $request)
     {
+        $secret = (string) config('nostr.payment_webhook_secret', '');
+        if ($secret === '') {
+            if (! app()->environment(['local', 'testing'])) {
+                return response()->json(['message' => 'Webhook verification is not configured.'], 503);
+            }
+        } else {
+            $providedSig = (string) $request->header('X-GoZaMo-Signature', '');
+            $timestamp = (string) $request->header('X-GoZaMo-Timestamp', '');
+            $rawBody = $request->getContent();
+
+            if ($providedSig === '') {
+                return response()->json(['message' => 'Missing webhook signature.'], 401);
+            }
+
+            if ($timestamp !== '') {
+                if (! ctype_digit($timestamp) || abs(now()->timestamp - (int) $timestamp) > 300) {
+                    return response()->json(['message' => 'Webhook timestamp expired or invalid.'], 401);
+                }
+                $expectedSig = hash_hmac('sha256', $timestamp.'.'.$rawBody, $secret);
+            } else {
+                $expectedSig = hash_hmac('sha256', $rawBody, $secret);
+            }
+
+            if (! hash_equals($expectedSig, strtolower($providedSig))) {
+                return response()->json(['message' => 'Invalid webhook signature.'], 401);
+            }
+        }
+
         $data = $request->validate([
             'prediction_id' => ['required', 'integer', 'exists:predictions,id'],
         ]);
+
         $prediction = DB::transaction(function () use ($data) {
             $prediction = Prediction::query()->lockForUpdate()->findOrFail($data['prediction_id']);
             if ($prediction->payment_status === 'pending_payment') {

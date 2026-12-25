@@ -16,7 +16,7 @@ class ClubFeatureTest extends TestCase
     {
         $user = User::create(['pubkey' => str_repeat('9', 64)]);
         $club = Club::create(['name' => 'Test Club', 'short_name' => 'TC']);
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['*']);
 
         $this->postJson("/api/v1/clubs/{$club->id}/join")
             ->assertOk()->assertJsonPath('is_joined', true);
@@ -36,7 +36,7 @@ class ClubFeatureTest extends TestCase
     {
         $user = User::create(['pubkey' => str_repeat('a', 64)]);
         $club = Club::create(['name' => 'Pagination Club', 'short_name' => 'PC']);
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['*']);
         $club->members()->attach($user->id);
 
         foreach (range(1, 105) as $index) {
@@ -56,7 +56,7 @@ class ClubFeatureTest extends TestCase
     {
         $user = User::create(['pubkey' => str_repeat('b', 64)]);
         $club = Club::create(['name' => 'Validation Club', 'short_name' => 'VC']);
-        Sanctum::actingAs($user);
+        Sanctum::actingAs($user, ['*']);
         $club->members()->attach($user->id);
 
         $this->postJson("/api/v1/clubs/{$club->id}/messages", ['body' => ''])

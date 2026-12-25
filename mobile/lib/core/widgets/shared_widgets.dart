@@ -438,14 +438,18 @@ class StatusBadge extends StatelessWidget {
             Icon(icon, size: 12, color: color),
             const SizedBox(width: 4),
           ],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
-              letterSpacing: 0.4,
-              color: color,
-              fontWeight: FontWeight.w900,
-              fontFeatures: AppTheme.tabularFigures,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10,
+                letterSpacing: 0.4,
+                color: color,
+                fontWeight: FontWeight.w900,
+                fontFeatures: AppTheme.tabularFigures,
+              ),
             ),
           ),
         ],

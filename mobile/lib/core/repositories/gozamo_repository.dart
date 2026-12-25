@@ -32,6 +32,20 @@ class WithdrawalReceipt {
   final String reference;
 }
 
+class Nip05VerificationResult {
+  const Nip05VerificationResult({
+    required this.verified,
+    required this.status,
+    required this.nip05,
+    this.error,
+  });
+
+  final bool verified;
+  final Nip05Status status;
+  final String nip05;
+  final String? error;
+}
+
 abstract class GozamoRepository {
   Future<AuthChallenge> createAuthChallenge();
   Future<String> verifyAuth({
@@ -44,6 +58,9 @@ abstract class GozamoRepository {
     String? npub,
   });
   Future<Map<String, dynamic>> getMe();
+  Future<Map<String, dynamic>> updateProfile({String? nip05, String? lud16});
+  Future<Nip05VerificationResult> verifyNip05(String nip05);
+  Future<PayoutRoutePreview> resolvePayoutRoute({String? lud16, String? nip05});
 
   Future<List<MatchFixture>> getMatches({String? status, String? search});
   Future<MatchFixture> getMatch(String id);

@@ -35,6 +35,47 @@ enum PayoutRail {
   final String label;
 }
 
+enum Nip05Status {
+  unverified('UNVERIFIED'),
+  verified('VERIFIED'),
+  failed('FAILED');
+
+  const Nip05Status(this.label);
+  final String label;
+}
+
+enum PayoutRouteKind {
+  lud16,
+  nip05Lnurlp,
+  manualFallback,
+}
+
+class PayoutRoutePreview {
+  const PayoutRoutePreview({
+    required this.kind,
+    required this.source,
+    required this.message,
+    required this.isPayable,
+    this.destination,
+    this.callback,
+    this.fallbackOptions = const ['lud16', 'bolt11', 'xmr'],
+  });
+
+  final PayoutRouteKind kind;
+  final String source;
+  final String message;
+  final bool isPayable;
+  final String? destination;
+  final String? callback;
+  final List<String> fallbackOptions;
+
+  String get badgeLabel => switch (kind) {
+    PayoutRouteKind.lud16 => 'LUD16 ADDRESS',
+    PayoutRouteKind.nip05Lnurlp => 'NIP-05 LNURL-PAY',
+    PayoutRouteKind.manualFallback => 'MANUAL FALLBACK',
+  };
+}
+
 enum SignerMode {
   local(
     title: 'Local key',

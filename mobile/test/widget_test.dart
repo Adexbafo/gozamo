@@ -61,6 +61,7 @@ void main() {
     'Sign In sheet opens from Profile without inherited scope errors',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -206,11 +207,17 @@ void main() {
       expect(find.text('CLAIMED'), findsOneWidget);
       expect(find.textContaining('Leverkusen won 1–3'), findsOneWidget);
 
-      // Open pending claim sheet
+      // Open pending claim sheet (defaults to NIP-05 LNURL-pay auto preview)
       await tester.tap(find.text('Stuttgart vs Leverkusen'));
       await tester.pumpAndSettle();
 
       expect(find.text('Claim payout'), findsOneWidget);
+      expect(find.text('NIP-05 LNURL-PAY'), findsOneWidget);
+
+      // Switch to manual entry to pick Claim XMR
+      await tester.tap(find.text('Use manual'));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.text('Claim XMR'));
       await tester.pumpAndSettle();
 
@@ -224,7 +231,7 @@ void main() {
         findsOneWidget,
       );
 
-      // Fill demo subaddress and claim
+      // Fill demo subaddress and proceed through preview + confirmation
       await tester.tap(find.text('Use demo subaddress'));
       await tester.pumpAndSettle();
       expect(
@@ -232,7 +239,10 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.textContaining('Claim 0.'));
+      await tester.tap(find.textContaining('Review claim (0.'));
+      await tester.pumpAndSettle();
+      expect(find.text('CONFIRM PAYOUT DESTINATION'), findsOneWidget);
+      await tester.tap(find.text('Confirm & claim'));
       await tester.pump(const Duration(milliseconds: 450));
       await tester.pumpAndSettle();
 
@@ -506,6 +516,61 @@ void main() {
     },
   );
 
+  testWidgets('Profile displays NIP-05 unverified, verified, and failed badges',
+      (tester) async {
+    final state = AppState();
+    addTearDown(state.dispose);
+
+    await tester.pumpWidget(GoZaMoApp(state: state));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('you@gozamo.social'), findsOneWidget);
+    expect(find.text('NIP-05 UNVERIFIED'), findsOneWidget);
+
+    state.setNip05Status(Nip05Status.verified);
+    await tester.pumpAndSettle();
+    expect(find.text('NIP-05 VERIFIED'), findsOneWidget);
+
+    state.setNip05Status(
+      Nip05Status.failed,
+      error: 'Pubkey mismatch in nostr.json.',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('NIP-05 FAILED'), findsOneWidget);
+    expect(find.text('Pubkey mismatch in nostr.json.'), findsOneWidget);
+  });
+
+  testWidgets('Claim sheet previews explicit lud16 destination before confirming',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState();
+    state.setLud16('payme@wallet.example');
+    addTearDown(state.dispose);
+
+    await tester.pumpWidget(GoZaMoApp(state: state));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Claims'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Stuttgart vs Leverkusen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('LUD16 ADDRESS'), findsOneWidget);
+    expect(find.text('payme@wallet.example'), findsOneWidget);
+
+    await tester.tap(find.textContaining('Review claim (3,144 sats)'));
+    await tester.pumpAndSettle();
+    expect(find.text('CONFIRM PAYOUT DESTINATION'), findsOneWidget);
+    expect(find.text('Confirm & claim'), findsOneWidget);
+  });
+
   test('Formatter and validator unit checks', () {
     expect(formatSats(2400), '2,400 sats');
     expect(formatXmr(2900000), '1.000000 XMR');
@@ -513,6 +578,11 @@ void main() {
     expect(validateMoneroAddress('123'), isNotNull);
     expect(validateBolt11Invoice(buildMockBolt11(3144)), isNull);
     expect(validateBolt11Invoice('bad_invoice'), isNotNull);
+    expect(validateLightningAddress('alice@example.com'), isNull);
+    expect(
+      validateLightningAddress('nostr+walletconnect://abc?secret=123'),
+      isNotNull,
+    );
     expect(validateSignerUri('bunker://abcdef1234567890'), isNull);
     expect(validateSignerUri('https://example.com'), isNotNull);
   });

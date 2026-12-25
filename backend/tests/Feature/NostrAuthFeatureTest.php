@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AuthChallenge;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\Bip340Signer;
 use Tests\TestCase;
 
 class NostrAuthFeatureTest extends TestCase
@@ -14,18 +15,20 @@ class NostrAuthFeatureTest extends TestCase
     {
         $challenge = $this->postJson('/api/v1/auth/challenge')->assertOk()->json();
         $nonce = $challenge['nonce'];
-        $pubkey = str_repeat('b', 64);
+        $secret = '0000000000000000000000000000000000000000000000000000000000000005';
+        $event = Bip340Signer::signedEvent(
+            $secret,
+            27235,
+            [['challenge', $nonce]],
+            $nonce,
+        );
+        $pubkey = $event['pubkey'];
 
         $verify = $this->postJson('/api/v1/auth/verify', [
-            'pubkey' => $pubkey,
-            'sig' => str_repeat('c', 128),
-            'created_at' => now()->timestamp,
-            'kind' => 27235,
-            'tags' => [['challenge', $nonce]],
-            'content' => $nonce,
+            ...$event,
             'npub' => 'npub1test',
         ]);
-        $verify->assertOk()->assertJsonStructure(['token', 'user']);
+        $verify->assertOk()->assertJsonStructure(['token', 'abilities', 'user']);
 
         $this->withToken($verify->json('token'))
             ->getJson('/api/v1/me')
@@ -33,5 +36,11 @@ class NostrAuthFeatureTest extends TestCase
             ->assertJsonPath('user.pubkey', $pubkey);
 
         $this->assertNotNull(AuthChallenge::where('nonce', $nonce)->firstOrFail()->used_at);
+
+        // Reusing the same challenge must fail
+        $this->postJson('/api/v1/auth/verify', [
+            ...$event,
+            'npub' => 'npub1test',
+        ])->assertUnprocessable();
     }
 }

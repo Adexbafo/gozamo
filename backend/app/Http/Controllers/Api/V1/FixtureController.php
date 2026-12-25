@@ -17,11 +17,11 @@ class FixtureController extends Controller
         $fixtures = Fixture::query()
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->input('status')))
             ->when($request->filled('search'), function ($query) use ($request) {
-                $search = $request->input('search');
-                $query->where(function ($query) use ($search) {
-                    $query->where('league', 'like', '%'.$search.'%')
-                        ->orWhere('home_team', 'like', '%'.$search.'%')
-                        ->orWhere('away_team', 'like', '%'.$search.'%');
+                $escaped = addcslashes((string) $request->input('search'), '\\%_');
+                $query->where(function ($query) use ($escaped) {
+                    $query->where('league', 'like', '%'.$escaped.'%')
+                        ->orWhere('home_team', 'like', '%'.$escaped.'%')
+                        ->orWhere('away_team', 'like', '%'.$escaped.'%');
                 });
             })
             ->orderBy('kickoff_at')

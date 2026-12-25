@@ -40,6 +40,10 @@ class AppState extends ChangeNotifier {
   String _moneroSubaddress = '';
   String _npub = 'npub1gz7x2k9v0q3l8m5r4w6t2y9u8i7o6p5a4s3d2f1g0h';
   String _nip05 = 'you@gozamo.social';
+  Nip05Status _nip05Status = Nip05Status.unverified;
+  String? _nip05Error;
+  bool _nip05Verifying = false;
+  String _lud16 = '';
   int _tabIndex = 0;
 
   List<PredictionClaim> _claims = [];
@@ -54,6 +58,10 @@ class AppState extends ChangeNotifier {
   bool get isLocked => _isLocked;
   String get npub => _npub;
   String get nip05 => _nip05;
+  Nip05Status get nip05Status => _nip05Status;
+  String? get nip05Error => _nip05Error;
+  bool get nip05Verifying => _nip05Verifying;
+  String get lud16 => _lud16;
   int get tabIndex => _tabIndex;
   String? get nwcUri => _nwcUri;
   bool get hasNwcConnection => _nwcUri != null && _nwcUri!.isNotEmpty;
@@ -191,6 +199,63 @@ class AppState extends ChangeNotifier {
     if (_moneroSubaddress == value) return;
     _moneroSubaddress = value;
     notifyListeners();
+  }
+
+  void setNip05(String value) {
+    final normalized = value.trim().toLowerCase();
+    if (_nip05 == normalized) return;
+    _nip05 = normalized;
+    _nip05Status = Nip05Status.unverified;
+    _nip05Error = null;
+    notifyListeners();
+  }
+
+  void setNip05Status(Nip05Status status, {String? error}) {
+    _nip05Status = status;
+    _nip05Error = error;
+    notifyListeners();
+  }
+
+  void setLud16(String value) {
+    final normalized = value.trim().toLowerCase();
+    if (_lud16 == normalized) return;
+    _lud16 = normalized;
+    notifyListeners();
+  }
+
+  Future<void> verifyNip05({String? nip05}) async {
+    final target = (nip05 ?? _nip05).trim().toLowerCase();
+    if (target.isEmpty) {
+      _nip05Status = Nip05Status.failed;
+      _nip05Error = 'Enter a NIP-05 identifier (name@domain).';
+      notifyListeners();
+      return;
+    }
+    _nip05 = target;
+    _nip05Verifying = true;
+    _nip05Error = null;
+    notifyListeners();
+    try {
+      final result = await _claimsRepository.verifyNip05(target);
+      _nip05Status = result.status;
+      _nip05Error = result.error;
+    } catch (error) {
+      _nip05Status = Nip05Status.failed;
+      _nip05Error = error.toString();
+    } finally {
+      _nip05Verifying = false;
+      notifyListeners();
+    }
+  }
+
+  Future<PayoutRoutePreview> resolvePayoutRoute({
+    String? lud16,
+    String? nip05,
+  }) {
+    return _claimsRepository.resolvePayoutRoute(
+      lud16: lud16 ?? _lud16,
+      nip05: nip05 ?? _nip05,
+    );
   }
 
   void markKeyBackedUp() {

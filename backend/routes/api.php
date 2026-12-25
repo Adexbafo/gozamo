@@ -10,25 +10,34 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/user', function (Request $request) {
     return $request->user();
-})->middleware('auth:sanctum');
+})->middleware('auth.api:gozamo:read');
 
 Route::prefix('v1')->group(function () {
-    Route::post('/auth/challenge', [AuthController::class, 'challenge']);
-    Route::post('/auth/verify', [AuthController::class, 'verify']);
-    Route::get('/me', [AuthController::class, 'me'])->middleware('auth:sanctum');
+    // Auth
+    Route::post('/auth/challenge', [AuthController::class, 'challenge'])->middleware('throttle:auth');
+    Route::post('/auth/verify', [AuthController::class, 'verify'])->middleware('throttle:auth');
+    Route::get('/me', [AuthController::class, 'me'])->middleware(['auth.api:gozamo:read', 'throttle:60,1']);
+    Route::patch('/me', [AuthController::class, 'updateProfile'])->middleware(['auth.api:gozamo:profile', 'throttle:outbound-verify']);
+    Route::post('/me/nip05/verify', [AuthController::class, 'verifyNip05'])->middleware(['auth.api:gozamo:profile', 'throttle:outbound-verify']);
 
-    Route::get('/fixtures', [FixtureController::class, 'index']);
-    Route::get('/fixtures/{fixture}', [FixtureController::class, 'show']);
-    Route::post('/fixtures/{fixture}/predictions', [PredictionController::class, 'store'])->middleware('auth:sanctum');
-    Route::get('/predictions/{prediction}', [PredictionController::class, 'show'])->middleware('auth:sanctum');
-    Route::post('/webhooks/payments', [PredictionController::class, 'webhook']);
+    // Fixtures & Pools
+    Route::get('/fixtures', [FixtureController::class, 'index'])->middleware('throttle:60,1');
+    Route::get('/fixtures/{fixture}', [FixtureController::class, 'show'])->middleware('throttle:60,1');
 
-    Route::get('/claims', [ClaimController::class, 'index'])->middleware('auth:sanctum');
-    Route::post('/claims/{prediction}/withdraw', [ClaimController::class, 'withdraw'])->middleware('auth:sanctum');
+    // Predictions & Payment Webhook
+    Route::post('/fixtures/{fixture}/predictions', [PredictionController::class, 'store'])->middleware(['auth.api:gozamo:predict', 'throttle:predictions']);
+    Route::get('/predictions/{prediction}', [PredictionController::class, 'show'])->middleware(['auth.api:gozamo:read', 'throttle:60,1']);
+    Route::post('/webhooks/payments', [PredictionController::class, 'webhook'])->middleware('throttle:60,1');
 
-    Route::get('/clubs', [ClubController::class, 'index']);
-    Route::post('/clubs/{club}/join', [ClubController::class, 'join'])->middleware('auth:sanctum');
-    Route::delete('/clubs/{club}/leave', [ClubController::class, 'leave'])->middleware('auth:sanctum');
-    Route::get('/clubs/{club}/messages', [ClubController::class, 'messages']);
-    Route::post('/clubs/{club}/messages', [ClubController::class, 'storeMessage'])->middleware('auth:sanctum');
+    // Claims & Payout Routing
+    Route::get('/claims', [ClaimController::class, 'index'])->middleware(['auth.api:gozamo:read', 'throttle:60,1']);
+    Route::get('/claims/payout-route', [ClaimController::class, 'payoutRoute'])->middleware(['auth.api:gozamo:claim', 'throttle:outbound-verify']);
+    Route::post('/claims/{prediction}/withdraw', [ClaimController::class, 'withdraw'])->middleware(['auth.api:gozamo:claim', 'throttle:claims']);
+
+    // Supporters Clubs
+    Route::get('/clubs', [ClubController::class, 'index'])->middleware('throttle:60,1');
+    Route::post('/clubs/{club}/join', [ClubController::class, 'join'])->middleware(['auth.api:gozamo:clubs', 'throttle:clubs']);
+    Route::delete('/clubs/{club}/leave', [ClubController::class, 'leave'])->middleware(['auth.api:gozamo:clubs', 'throttle:clubs']);
+    Route::get('/clubs/{club}/messages', [ClubController::class, 'messages'])->middleware('throttle:60,1');
+    Route::post('/clubs/{club}/messages', [ClubController::class, 'storeMessage'])->middleware(['auth.api:gozamo:clubs', 'throttle:clubs']);
 });

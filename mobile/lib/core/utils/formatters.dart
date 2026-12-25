@@ -98,11 +98,32 @@ String? validateBolt11Invoice(String raw) {
   if (value.isEmpty) {
     return 'Paste a BOLT11 invoice starting with lnbc.';
   }
+  if (value.startsWith('nostr+walletconnect://') || value.startsWith('nsec1')) {
+    return 'Never enter an NWC URI or nsec key here.';
+  }
   if (!value.startsWith('lnbc') && !value.startsWith('lntb')) {
     return 'Invoice must start with lnbc (mainnet) or lntb (testnet).';
   }
   if (value.length < 24) {
     return 'Invoice looks too short to be valid.';
+  }
+  return null;
+}
+
+/// Validates a Lightning Address (`lud16`) or NIP-05 identifier (`name@domain`).
+String? validateLightningAddress(String raw) {
+  final value = raw.trim().toLowerCase();
+  if (value.isEmpty) {
+    return 'Enter a Lightning Address like name@domain.com.';
+  }
+  if (value.contains('nostr+walletconnect://') || value.contains('nsec1')) {
+    return 'Never enter an NWC URI or nsec key here.';
+  }
+  final pattern = RegExp(
+    r'^[a-z0-9._-]{1,64}@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$',
+  );
+  if (!pattern.hasMatch(value)) {
+    return 'Must be formatted as name@domain.com.';
   }
   return null;
 }
