@@ -50,11 +50,26 @@ class ApiClient {
   Future<Map<String, dynamic>> post(
     String path, {
     Map<String, dynamic>? body,
+    Map<String, String>? extraHeaders,
   }) async {
     return _send(
       () => _client.post(
         _uri(path),
-        headers: _headers(),
+        headers: {..._headers(), ...?extraHeaders},
+        body: jsonEncode(body ?? const {}),
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> patch(
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? extraHeaders,
+  }) async {
+    return _send(
+      () => _client.patch(
+        _uri(path),
+        headers: {..._headers(), ...?extraHeaders},
         body: jsonEncode(body ?? const {}),
       ),
     );

@@ -113,7 +113,9 @@ class AuthenticateNostrOrSanctum
 
         $eventId = SchnorrNostrEventVerifier::computeEventId($event) ?? hash('sha256', $decoded);
         $replayKey = 'nip98:seen:'.$eventId;
-        if (! Cache::add($replayKey, true, now()->addSeconds($window * 2))) {
+        $storeName = config('nostr.replay_cache_store');
+        $cache = is_string($storeName) && $storeName !== '' ? Cache::store($storeName) : Cache::store();
+        if (! $cache->add($replayKey, true, now()->addSeconds($window * 2))) {
             return response()->json(['message' => 'NIP-98 event replay detected.'], 401);
         }
 
@@ -143,33 +145,45 @@ class AuthenticateNostrOrSanctum
 
     private function urlMatches(Request $request, string $urlTag): bool
     {
-        $expected = $request->fullUrl();
-        if (hash_equals($expected, $urlTag)) {
-            return true;
-        }
-
-        // Normalize trailing slash / query sorting edge-case only on exact scheme+host+port+path
-        $actualParts = parse_url($expected);
-        $tagParts = parse_url($urlTag);
-        if (! is_array($actualParts) || ! is_array($tagParts)) {
+        if (preg_match('/[\x00-\x1F\x7F]/', $urlTag) === 1) {
             return false;
         }
 
-        $actualScheme = strtolower((string) ($actualParts['scheme'] ?? ''));
-        $tagScheme = strtolower((string) ($tagParts['scheme'] ?? ''));
-        $actualHost = strtolower((string) ($actualParts['host'] ?? ''));
-        $tagHost = strtolower((string) ($tagParts['host'] ?? ''));
-        $actualPort = $actualParts['port'] ?? ($actualScheme === 'https' ? 443 : 80);
-        $tagPort = $tagParts['port'] ?? ($tagScheme === 'https' ? 443 : 80);
-        $actualPath = $actualParts['path'] ?? '/';
-        $tagPath = $tagParts['path'] ?? '/';
-        $actualQuery = $actualParts['query'] ?? '';
-        $tagQuery = $tagParts['query'] ?? '';
+        return hash_equals(
+            $this->normalizeUrl($request->fullUrl()),
+            $this->normalizeUrl($urlTag),
+        );
+    }
 
-        return $actualScheme === $tagScheme
-            && $actualHost === $tagHost
-            && $actualPort === $tagPort
-            && $actualPath === $tagPath
-            && $actualQuery === $tagQuery;
+    private function normalizeUrl(string $url): string
+    {
+        $parts = parse_url($url);
+        if (! is_array($parts)) {
+            return '';
+        }
+
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower(rtrim((string) ($parts['host'] ?? ''), '.'));
+        if ($scheme === '' || $host === '') {
+            return '';
+        }
+
+        $defaultPort = $scheme === 'https' ? 443 : ($scheme === 'http' ? 80 : null);
+        $port = $parts['port'] ?? $defaultPort;
+        $portSuffix = ($port !== null && $port !== $defaultPort) ? ':'.$port : '';
+
+        $path = $parts['path'] ?? '/';
+        if ($path === '') {
+            $path = '/';
+        }
+
+        $query = '';
+        if (isset($parts['query']) && $parts['query'] !== '') {
+            parse_str($parts['query'], $params);
+            ksort($params);
+            $query = '?'.http_build_query($params, '', '&', PHP_QUERY_RFC3986);
+        }
+
+        return $scheme.'://'.$host.$portSuffix.$path.$query;
     }
 }

@@ -44,6 +44,17 @@ enum Nip05Status {
   final String label;
 }
 
+enum TorStatus {
+  disabled('Off', 'Direct connection — Tor routing disabled'),
+  unverified('Unverified', 'Simulated toggle — no live SOCKS5 health check'),
+  connected('Connected', 'Verified SOCKS5 Tor circuit active'),
+  offline('Offline', 'Tor proxy unreachable');
+
+  const TorStatus(this.shortLabel, this.description);
+  final String shortLabel;
+  final String description;
+}
+
 enum PayoutRouteKind {
   lud16,
   nip05Lnurlp,
@@ -137,6 +148,8 @@ class MatchFixture {
     this.homeTeamWeight = 1.04,
     this.drawTeamWeight = 1.18,
     this.awayTeamWeight = 1.09,
+    this.homeLogoUrl,
+    this.awayLogoUrl,
     this.score,
     this.liveMinute,
     this.countdown,
@@ -149,6 +162,8 @@ class MatchFixture {
   final String away;
   final String homeCode;
   final String awayCode;
+  final String? homeLogoUrl;
+  final String? awayLogoUrl;
   final String kickoff;
   final MatchStatus status;
   final double weight;
@@ -249,6 +264,7 @@ class Club {
     required this.members,
     required this.accent,
     required this.isJoined,
+    this.logoUrl,
     this.pinnedFixture = 'Manchester City vs Arsenal',
     this.pinnedSummary = 'Club vote: Home 58% · Draw 19% · Away 23%',
   });
@@ -260,6 +276,7 @@ class Club {
   final int members;
   final int accent;
   final bool isJoined;
+  final String? logoUrl;
   final String pinnedFixture;
   final String pinnedSummary;
 
@@ -272,6 +289,7 @@ class Club {
       members: members ?? this.members,
       accent: accent,
       isJoined: isJoined ?? this.isJoined,
+      logoUrl: logoUrl,
       pinnedFixture: pinnedFixture,
       pinnedSummary: pinnedSummary,
     );

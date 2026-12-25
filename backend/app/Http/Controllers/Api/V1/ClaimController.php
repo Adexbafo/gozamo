@@ -6,6 +6,7 @@ use App\Contracts\PaymentGatewayInterface;
 use App\Http\Controllers\Controller;
 use App\Models\Prediction;
 use App\Models\User;
+use App\Services\IdempotencyService;
 use App\Services\PayoutRoutingService;
 use App\Services\SafeWellKnownClient;
 use App\Support\SecretRedactor;
@@ -68,7 +69,13 @@ class ClaimController extends Controller
         Prediction $prediction,
         PaymentGatewayInterface $gateway,
         PayoutRoutingService $routing,
+        IdempotencyService $idempotency,
     ) {
+        $routeKey = "claims.{$prediction->id}.withdraw";
+        if ($replayed = $idempotency->check($request, $routeKey)) {
+            return $replayed;
+        }
+
         $data = $request->validate([
             'rail' => ['required', 'in:sats,xmr,lud16'],
             'destination' => ['required', 'string', 'min:4', 'max:1024'],
@@ -149,10 +156,13 @@ class ClaimController extends Controller
             return $payout;
         });
 
-        return response()->json([
+        $payload = [
             'prediction_id' => $prediction->id,
             'claim_status' => 'claimed',
             'payout' => $receipt,
-        ]);
+        ];
+        $idempotency->store($request, $routeKey, $payload, 200);
+
+        return response()->json($payload);
     }
 }

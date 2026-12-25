@@ -6,14 +6,25 @@ use App\Contracts\PaymentGatewayInterface;
 use App\Http\Controllers\Controller;
 use App\Models\Fixture;
 use App\Models\Prediction;
+use App\Services\IdempotencyService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class PredictionController extends Controller
 {
-    public function store(Request $request, Fixture $fixture, PaymentGatewayInterface $gateway)
-    {
+    public function store(
+        Request $request,
+        Fixture $fixture,
+        PaymentGatewayInterface $gateway,
+        IdempotencyService $idempotency,
+    ) {
+        $routeKey = "fixtures.{$fixture->id}.predictions";
+        if ($replayed = $idempotency->check($request, $routeKey)) {
+            return $replayed;
+        }
+
         $data = $request->validate([
             'side' => ['required', 'in:home,draw,away'],
             'rail' => ['required', 'in:sats,xmr'],
@@ -76,7 +87,7 @@ class PredictionController extends Controller
             return $prediction;
         });
 
-        return response()->json([
+        $payload = [
             'prediction_id' => $prediction->id,
             'payment_rail' => $prediction->rail,
             'payment_request' => $prediction->payment_request,
@@ -90,7 +101,10 @@ class PredictionController extends Controller
                 'early_bonus_pct' => $prediction->early_bonus_pct,
                 'effective_weight' => (float) $prediction->effective_weight,
             ],
-        ], 201);
+        ];
+        $idempotency->store($request, $routeKey, $payload, 201);
+
+        return response()->json($payload, 201);
     }
 
     public function show(Request $request, Prediction $prediction)
@@ -116,17 +130,21 @@ class PredictionController extends Controller
                 return response()->json(['message' => 'Missing webhook signature.'], 401);
             }
 
-            if ($timestamp !== '') {
-                if (! ctype_digit($timestamp) || abs(now()->timestamp - (int) $timestamp) > 300) {
-                    return response()->json(['message' => 'Webhook timestamp expired or invalid.'], 401);
-                }
-                $expectedSig = hash_hmac('sha256', $timestamp.'.'.$rawBody, $secret);
-            } else {
-                $expectedSig = hash_hmac('sha256', $rawBody, $secret);
+            $maxSkew = max(30, (int) config('nostr.webhook_max_skew_seconds', 300));
+            if ($timestamp === '' || ! ctype_digit($timestamp) || abs(now()->timestamp - (int) $timestamp) > $maxSkew) {
+                return response()->json(['message' => 'Missing, invalid, or expired webhook timestamp.'], 401);
             }
 
+            $expectedSig = hash_hmac('sha256', $timestamp.'.'.$rawBody, $secret);
             if (! hash_equals($expectedSig, strtolower($providedSig))) {
                 return response()->json(['message' => 'Invalid webhook signature.'], 401);
+            }
+
+            $replayKey = 'webhook:seen:'.hash('sha256', $timestamp.'.'.strtolower($providedSig));
+            $storeName = config('nostr.replay_cache_store');
+            $cache = is_string($storeName) && $storeName !== '' ? Cache::store($storeName) : Cache::store();
+            if (! $cache->add($replayKey, true, now()->addSeconds($maxSkew * 2))) {
+                return response()->json(['message' => 'Webhook replay detected.'], 401);
             }
         }
 

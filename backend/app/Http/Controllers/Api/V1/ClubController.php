@@ -4,12 +4,13 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Club;
+use App\Services\SafeWellKnownClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class ClubController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, SafeWellKnownClient $urlClient)
     {
         $request->validate(['search' => ['nullable', 'string', 'max:100']]);
         $user = $request->user() ?? Auth::guard('sanctum')->user();
@@ -22,10 +23,15 @@ class ClubController extends Controller
             ->withCount('members')
             ->latest()
             ->get()
-            ->map(function (Club $club) use ($user) {
+            ->map(function (Club $club) use ($user, $urlClient) {
                 $club->setAttribute('is_joined', $user
                     ? $club->members()->whereKey($user->id)->exists()
                     : false);
+                if (is_string($club->logo_url) && $club->logo_url !== '') {
+                    if ($urlClient->validateHttpsMediaUrl($club->logo_url) !== null) {
+                        $club->setAttribute('logo_url', null);
+                    }
+                }
 
                 return $club;
             });
@@ -50,7 +56,7 @@ class ClubController extends Controller
     public function messages(Club $club)
     {
         $messages = $club->messages()
-            ->with('user:id,pubkey,npub,nip05,nip05_status')
+            ->with('user:id,pubkey,npub,display_name,nip05,nip05_status')
             ->latest()
             ->limit(100)
             ->get();
@@ -69,6 +75,6 @@ class ClubController extends Controller
             'pinned' => false,
         ]);
 
-        return response()->json(['message' => $message->load('user:id,pubkey,npub,nip05,nip05_status')], 201);
+        return response()->json(['message' => $message->load('user:id,pubkey,npub,display_name,nip05,nip05_status')], 201);
     }
 }

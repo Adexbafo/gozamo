@@ -63,18 +63,31 @@ class AuthController extends Controller
         return response()->json(['user' => $this->profile($request->user())]);
     }
 
-    public function updateProfile(Request $request)
+    public function updateProfile(Request $request, SafeWellKnownClient $urlClient)
     {
         $data = $request->validate([
+            'display_name' => ['nullable', 'string', 'max:100'],
+            'name' => ['nullable', 'string', 'max:100'],
+            'about' => ['nullable', 'string', 'max:500'],
+            'avatar_url' => ['nullable', 'string', 'max:2048'],
             'npub' => ['nullable', 'string', 'max:128'],
             'nip05' => ['nullable', 'string', 'max:190'],
             'lud16' => ['nullable', 'string', 'max:190'],
         ]);
 
-        foreach (['npub', 'nip05', 'lud16'] as $field) {
+        foreach (['display_name', 'name', 'about', 'avatar_url', 'npub', 'nip05', 'lud16'] as $field) {
             if (isset($data[$field]) && SecretRedactor::containsCustodialSecret($data[$field])) {
                 throw ValidationException::withMessages([
                     $field => 'Custodial secrets (nsec, NWC URIs, seed phrases) are never accepted or stored by the server.',
+                ]);
+            }
+        }
+
+        if (isset($data['avatar_url']) && trim($data['avatar_url']) !== '') {
+            $avatarError = $urlClient->validateHttpsMediaUrl($data['avatar_url']);
+            if ($avatarError !== null) {
+                throw ValidationException::withMessages([
+                    'avatar_url' => 'Invalid avatar URL: '.$avatarError,
                 ]);
             }
         }
@@ -94,6 +107,23 @@ class AuthController extends Controller
         /** @var User $user */
         $user = $request->user();
         $updates = [];
+
+        if (array_key_exists('display_name', $data)) {
+            $updates['display_name'] = $data['display_name'] !== null ? trim($data['display_name']) : null;
+            $updates['name'] = $updates['display_name'];
+        } elseif (array_key_exists('name', $data)) {
+            $updates['name'] = $data['name'] !== null ? trim($data['name']) : null;
+            $updates['display_name'] = $updates['name'];
+        }
+
+        if (array_key_exists('about', $data)) {
+            $updates['about'] = $data['about'] !== null ? trim($data['about']) : null;
+        }
+
+        if (array_key_exists('avatar_url', $data)) {
+            $trimmedAvatar = $data['avatar_url'] !== null ? trim($data['avatar_url']) : '';
+            $updates['avatar_url'] = $trimmedAvatar !== '' ? $trimmedAvatar : null;
+        }
 
         if (array_key_exists('npub', $data)) {
             $updates['npub'] = $data['npub'] ?: null;
@@ -164,6 +194,10 @@ class AuthController extends Controller
         return [
             'pubkey' => $user->pubkey,
             'npub' => $user->npub,
+            'display_name' => $user->display_name ?? $user->name,
+            'name' => $user->name ?? $user->display_name,
+            'about' => $user->about,
+            'avatar_url' => $user->avatar_url,
             'nip05' => $user->nip05,
             'nip05_status' => $user->nip05_status ?? 'unverified',
             'nip05_verified_at' => $user->nip05_verified_at?->toIso8601String(),

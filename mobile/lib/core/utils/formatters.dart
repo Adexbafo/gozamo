@@ -128,6 +128,51 @@ String? validateLightningAddress(String raw) {
   return null;
 }
 
+/// Validates an avatar/crest/profile URL: strictly HTTPS, no control chars,
+/// rejects javascript:, data:, file:, http://, userinfo, and local hosts.
+String? validateHttpsUrl(String raw) {
+  final value = raw.trim();
+  if (value.isEmpty) return null; // Optional field
+  if (RegExp(r'[\x00-\x1F\x7F]').hasMatch(value)) {
+    return 'URL contains invalid control characters.';
+  }
+  if (value.length > 2048) {
+    return 'URL exceeds maximum length (2048 characters).';
+  }
+  final lower = value.toLowerCase();
+  if (lower.startsWith('javascript:') ||
+      lower.startsWith('data:') ||
+      lower.startsWith('file:')) {
+    return 'Only https:// URLs are allowed.';
+  }
+  final uri = Uri.tryParse(value);
+  if (uri == null || uri.scheme.toLowerCase() != 'https') {
+    return 'Only https:// URLs are allowed.';
+  }
+  if (uri.userInfo.isNotEmpty) {
+    return 'URL credentials are not allowed.';
+  }
+  if (uri.hasPort && uri.port != 443) {
+    return 'Only standard HTTPS port 443 is allowed.';
+  }
+  final host = uri.host.toLowerCase();
+  if (host.isEmpty) {
+    return 'URL is missing a host.';
+  }
+  if (host == 'localhost' ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      host.endsWith('.localhost') ||
+      RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(host) ||
+      host.contains(':')) {
+    return 'Local or direct IP hosts are not allowed.';
+  }
+  if (!host.contains('.')) {
+    return 'Enter a valid domain hostname.';
+  }
+  return null;
+}
+
 /// Validates a remote NIP-46 signer URI.
 String? validateSignerUri(String raw) {
   final value = raw.trim();

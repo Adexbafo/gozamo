@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Club extends Model
 {
-    protected $fillable = ['name', 'short_name', 'accent_color', 'description'];
+    protected $fillable = ['name', 'short_name', 'logo_url', 'accent_color', 'description'];
 
     public function members()
     {

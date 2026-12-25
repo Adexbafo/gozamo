@@ -4,11 +4,12 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Fixture;
+use App\Services\SafeWellKnownClient;
 use Illuminate\Http\Request;
 
 class FixtureController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, SafeWellKnownClient $urlClient)
     {
         $request->validate([
             'status' => ['nullable', 'in:upcoming,live,settled'],
@@ -25,13 +26,32 @@ class FixtureController extends Controller
                 });
             })
             ->orderBy('kickoff_at')
-            ->get();
+            ->get()
+            ->map(fn (Fixture $fixture) => $this->sanitizeCrests($fixture, $urlClient));
 
         return response()->json(['fixtures' => $fixtures]);
     }
 
-    public function show(Fixture $fixture)
+    public function show(Fixture $fixture, SafeWellKnownClient $urlClient)
     {
-        return response()->json(['fixture' => $fixture->loadCount('predictions')]);
+        $fixture->loadCount('predictions');
+
+        return response()->json(['fixture' => $this->sanitizeCrests($fixture, $urlClient)]);
+    }
+
+    private function sanitizeCrests(Fixture $fixture, SafeWellKnownClient $urlClient): Fixture
+    {
+        if (is_string($fixture->home_logo_url) && $fixture->home_logo_url !== '') {
+            if ($urlClient->validateHttpsMediaUrl($fixture->home_logo_url) !== null) {
+                $fixture->setAttribute('home_logo_url', null);
+            }
+        }
+        if (is_string($fixture->away_logo_url) && $fixture->away_logo_url !== '') {
+            if ($urlClient->validateHttpsMediaUrl($fixture->away_logo_url) !== null) {
+                $fixture->setAttribute('away_logo_url', null);
+            }
+        }
+
+        return $fixture;
     }
 }

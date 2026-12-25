@@ -95,6 +95,10 @@ class SafeWellKnownClient
      */
     public function validateOutboundUrl(string $url): ?string
     {
+        if ($url === '' || preg_match('/[\x00-\x1F\x7F]/', $url) === 1) {
+            return 'URL contains invalid control characters.';
+        }
+
         if (strlen($url) > 2048) {
             return 'URL exceeds maximum length.';
         }
@@ -153,6 +157,84 @@ class SafeWellKnownClient
         }
 
         return null;
+    }
+
+    /**
+     * Validates a profile avatar or team crest URL (HTTPS-only, SSRF-checked, no control chars).
+     */
+    public function validateHttpsMediaUrl(string $url): ?string
+    {
+        return $this->validateOutboundUrl(trim($url));
+    }
+
+    /**
+     * Fetches NIP-11 relay metadata strictly over wss:// -> https:// with SSRF checks,
+     * short timeouts, no redirects, and strict response-size limits.
+     *
+     * @return array{ok: bool, data?: array<string, mixed>, error?: string}
+     */
+    public function fetchRelayMetadata(string $relayUrl): array
+    {
+        $trimmed = trim($relayUrl);
+        if ($trimmed === '' || preg_match('/[\x00-\x1F\x7F]/', $trimmed) === 1) {
+            return ['ok' => false, 'error' => 'Relay URL contains invalid control characters.'];
+        }
+
+        $parts = parse_url($trimmed);
+        if (! is_array($parts) || strtolower((string) ($parts['scheme'] ?? '')) !== 'wss') {
+            return ['ok' => false, 'error' => 'Only wss:// relay URLs are permitted.'];
+        }
+
+        $httpsUrl = 'https://'.substr($trimmed, 6);
+        $validationError = $this->validateOutboundUrl($httpsUrl);
+        if ($validationError !== null) {
+            return ['ok' => false, 'error' => $validationError];
+        }
+
+        $timeout = max(1, (int) config('nostr.well_known_timeout_seconds', 4));
+        $connectTimeout = max(1, (int) config('nostr.well_known_connect_timeout_seconds', 2));
+        $maxBytes = max(1024, (int) config('nostr.well_known_max_bytes', 65536));
+
+        try {
+            $response = Http::withOptions([
+                'allow_redirects' => false,
+                'verify' => true,
+                'connect_timeout' => $connectTimeout,
+                'timeout' => $timeout,
+            ])
+                ->withHeaders([
+                    'Accept' => 'application/nostr+json',
+                    'User-Agent' => 'GoZaMo/1.0 (+https://github.com/Adexbafo/gozamo)',
+                ])
+                ->get($httpsUrl);
+        } catch (\Throwable) {
+            return ['ok' => false, 'error' => 'Relay metadata request failed or timed out.'];
+        }
+
+        if ($response->redirect()) {
+            return ['ok' => false, 'error' => 'Redirects are disallowed for relay metadata lookups.'];
+        }
+
+        if (! $response->successful()) {
+            return ['ok' => false, 'error' => 'Relay returned HTTP '.$response->status().'.'];
+        }
+
+        $body = $response->body();
+        if (strlen($body) > $maxBytes) {
+            return ['ok' => false, 'error' => 'Relay metadata response exceeds maximum allowed size.'];
+        }
+
+        try {
+            $decoded = json_decode($body, true, 16, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return ['ok' => false, 'error' => 'Relay metadata payload is not valid JSON.'];
+        }
+
+        if (! is_array($decoded)) {
+            return ['ok' => false, 'error' => 'Relay metadata must be a JSON object.'];
+        }
+
+        return ['ok' => true, 'data' => $decoded];
     }
 
     /**
