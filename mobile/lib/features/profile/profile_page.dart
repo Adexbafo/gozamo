@@ -5,6 +5,7 @@ import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/shared_widgets.dart';
+import '../../core/widgets/team_logo.dart';
 import '../about/help_about_page.dart';
 import '../app_shell.dart';
 import 'nostr_auth_sheets.dart';
@@ -53,17 +54,15 @@ class ProfilePage extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              const CircleAvatar(
-                                radius: 26,
+                              TeamLogo(
+                                code: state.displayName.isNotEmpty
+                                    ? state.displayName
+                                    : state.name,
+                                networkUrl: state.avatarUrl,
+                                size: 52,
                                 backgroundColor: AppTheme.emerald,
-                                child: Text(
-                                  'Z',
-                                  style: TextStyle(
-                                    color: AppTheme.obsidian,
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 20,
-                                  ),
-                                ),
+                                foregroundColor: AppTheme.obsidian,
+                                fontSize: 16,
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -79,6 +78,17 @@ class ProfilePage extends StatelessWidget {
                                         fontFeatures: AppTheme.tabularFigures,
                                       ),
                                     ),
+                                    if (state.displayName.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        state.displayName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
                                     const SizedBox(height: 2),
                                     Row(
                                       children: [
@@ -145,14 +155,25 @@ class ProfilePage extends StatelessWidget {
                                   ],
                                 ),
                               ),
-                              IconButton(
-                                tooltip: 'Copy npub',
-                                onPressed: () => copyWithFeedback(
-                                  context,
-                                  state.npub,
-                                  message: 'Public npub copied',
-                                ),
-                                icon: const Icon(Icons.copy_outlined),
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Edit profile',
+                                    onPressed: () =>
+                                        _showEditProfileSheet(context, state),
+                                    icon: const Icon(Icons.edit_outlined),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Copy npub',
+                                    onPressed: () => copyWithFeedback(
+                                      context,
+                                      state.npub,
+                                      message: 'Public npub copied',
+                                    ),
+                                    icon: const Icon(Icons.copy_outlined),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -266,7 +287,7 @@ class ProfilePage extends StatelessWidget {
                           title: const Text('Tor relay routing'),
                           subtitle: Text(
                             state.torEnabled
-                                ? 'Protected · 3 hops active (mock)'
+                                ? 'Tor routing requested · health unverified (simulated)'
                                 : 'Disabled · direct IP to relays',
                             style: const TextStyle(
                               color: AppTheme.muted,
@@ -451,6 +472,155 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
+  void _showEditProfileSheet(BuildContext context, AppState state) {
+    final displayNameController = TextEditingController(
+      text: state.displayName,
+    );
+    final nameController = TextEditingController(text: state.name);
+    final aboutController = TextEditingController(text: state.about);
+    final avatarController = TextEditingController(text: state.avatarUrl);
+    final nip05Controller = TextEditingController(text: state.nip05);
+    final lud16Controller = TextEditingController(text: state.lud16);
+    String? validationError;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppTheme.slate,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setModalState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            12,
+            20,
+            MediaQuery.viewInsetsOf(sheetContext).bottom + 24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SheetHandle(),
+                const SizedBox(height: 16),
+                const Text(
+                  'Edit profile',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: displayNameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Display name',
+                    hintText: 'Your display_name',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Name',
+                    hintText: 'A short name',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: aboutController,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(labelText: 'About'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: avatarController,
+                  autocorrect: false,
+                  keyboardType: TextInputType.url,
+                  decoration: InputDecoration(
+                    labelText: 'Avatar URL',
+                    hintText: 'https://example.com/avatar.jpg',
+                    errorText: validationError,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: nip05Controller,
+                  autocorrect: false,
+                  decoration: const InputDecoration(
+                    labelText: 'NIP-05',
+                    hintText: 'you@domain.com',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: lud16Controller,
+                  autocorrect: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Lightning address / lud16',
+                    hintText: 'pay@domain.com',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () async {
+                      final avatar = avatarController.text.trim();
+                      final nip05 = nip05Controller.text.trim();
+                      final lud16 = lud16Controller.text.trim();
+                      final avatarError = avatar.isEmpty
+                          ? null
+                          : validateHttpsUrl(avatar);
+                      final nip05Error = nip05.isEmpty
+                          ? null
+                          : validateLightningAddress(nip05);
+                      final lud16Error = lud16.isEmpty
+                          ? null
+                          : validateLightningAddress(lud16);
+                      final error = avatarError ?? nip05Error ?? lud16Error;
+                      if (error != null) {
+                        setModalState(() => validationError = error);
+                        return;
+                      }
+                      try {
+                        await state.updateProfile(
+                          displayName: displayNameController.text,
+                          name: nameController.text,
+                          about: aboutController.text,
+                          avatar: avatar,
+                          nip05: nip05,
+                          lud16: lud16,
+                        );
+                        if (!sheetContext.mounted) return;
+                        Navigator.pop(sheetContext);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Profile updated')),
+                        );
+                      } catch (error) {
+                        if (!sheetContext.mounted) return;
+                        setModalState(() => validationError = error.toString());
+                      }
+                    },
+                    child: const Text('Save profile'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ).whenComplete(() {
+      displayNameController.dispose();
+      nameController.dispose();
+      aboutController.dispose();
+      avatarController.dispose();
+      nip05Controller.dispose();
+      lud16Controller.dispose();
+    });
+  }
+
   void _showNip05Sheet(BuildContext context, AppState state) {
     final nip05Controller = TextEditingController(text: state.nip05);
     final lud16Controller = TextEditingController(text: state.lud16);
@@ -512,7 +682,7 @@ class ProfilePage extends StatelessWidget {
                   children: [
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () {
+                        onPressed: () async {
                           final nip05 = nip05Controller.text.trim();
                           final lud16 = lud16Controller.text.trim();
                           if (lud16.isNotEmpty) {
@@ -522,9 +692,23 @@ class ProfilePage extends StatelessWidget {
                               return;
                             }
                           }
-                          state.setNip05(nip05);
-                          state.setLud16(lud16);
-                          Navigator.pop(sheetContext);
+                          try {
+                            await state.updateProfile(
+                              displayName: state.displayName,
+                              name: state.name,
+                              about: state.about,
+                              avatar: state.avatarUrl,
+                              nip05: nip05,
+                              lud16: lud16,
+                            );
+                            if (!sheetContext.mounted) return;
+                            Navigator.pop(sheetContext);
+                          } catch (error) {
+                            if (!sheetContext.mounted) return;
+                            setModalState(
+                              () => validationError = error.toString(),
+                            );
+                          }
                         },
                         child: const Text('Save'),
                       ),
@@ -549,9 +733,24 @@ class ProfilePage extends StatelessWidget {
                             );
                             return;
                           }
-                          state.setLud16(lud16);
-                          Navigator.pop(sheetContext);
-                          await state.verifyNip05(nip05: nip05);
+                          try {
+                            await state.updateProfile(
+                              displayName: state.displayName,
+                              name: state.name,
+                              about: state.about,
+                              avatar: state.avatarUrl,
+                              nip05: nip05,
+                              lud16: lud16,
+                            );
+                            if (!sheetContext.mounted) return;
+                            Navigator.pop(sheetContext);
+                            await state.verifyNip05(nip05: nip05);
+                          } catch (error) {
+                            if (!sheetContext.mounted) return;
+                            setModalState(
+                              () => validationError = error.toString(),
+                            );
+                          }
                         },
                         icon: const Icon(Icons.verified_outlined, size: 17),
                         label: const Text('Verify NIP-05'),

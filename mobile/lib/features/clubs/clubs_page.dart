@@ -5,6 +5,7 @@ import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/shared_widgets.dart';
+import '../../core/widgets/team_logo.dart';
 
 class ClubsPage extends StatefulWidget {
   const ClubsPage({super.key});
@@ -545,16 +546,12 @@ class _ClubList extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 22,
+                TeamLogo(
+                  code: club.shortName,
+                  networkUrl: club.logoUrl,
+                  size: 44,
                   backgroundColor: Color(club.accent),
-                  child: Text(
-                    club.shortName,
-                    style: const TextStyle(
-                      color: Colors.black,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
+                  foregroundColor: Colors.black,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -637,17 +634,13 @@ class _ClubChat extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
               ],
-              CircleAvatar(
-                radius: 20,
+              TeamLogo(
+                code: club.shortName,
+                networkUrl: club.logoUrl,
+                size: 40,
                 backgroundColor: Color(club.accent),
-                child: Text(
-                  club.shortName,
-                  style: const TextStyle(
-                    color: Colors.black,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 12,
-                  ),
-                ),
+                foregroundColor: Colors.black,
+                fontSize: 12,
               ),
               const SizedBox(width: 10),
               Expanded(

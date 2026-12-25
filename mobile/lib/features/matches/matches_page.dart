@@ -5,6 +5,7 @@ import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/shared_widgets.dart';
+import '../../core/widgets/team_logo.dart';
 import 'prediction_sheet.dart';
 
 class MatchesPage extends StatefulWidget {
@@ -290,7 +291,11 @@ class _FixtureCard extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: _Team(code: match.homeCode, name: match.home),
+                    child: _Team(
+                      code: match.homeCode,
+                      name: match.home,
+                      logoUrl: match.homeLogoUrl,
+                    ),
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -335,6 +340,7 @@ class _FixtureCard extends StatelessWidget {
                       code: match.awayCode,
                       name: match.away,
                       right: true,
+                      logoUrl: match.awayLogoUrl,
                     ),
                   ),
                 ],
@@ -392,8 +398,14 @@ class _FixtureCard extends StatelessWidget {
 }
 
 class _Team extends StatelessWidget {
-  const _Team({required this.code, required this.name, this.right = false});
+  const _Team({
+    required this.code,
+    required this.name,
+    this.logoUrl,
+    this.right = false,
+  });
   final String code, name;
+  final String? logoUrl;
   final bool right;
 
   @override
@@ -403,7 +415,7 @@ class _Team extends StatelessWidget {
           ? MainAxisAlignment.end
           : MainAxisAlignment.start,
       children: [
-        if (!right) _Badge(code: code),
+        if (!right) TeamLogo(code: code, networkUrl: logoUrl, size: 36),
         if (!right) const SizedBox(width: 8),
         Flexible(
           child: Text(
@@ -415,28 +427,10 @@ class _Team extends StatelessWidget {
           ),
         ),
         if (right) const SizedBox(width: 8),
-        if (right) _Badge(code: code),
+        if (right) TeamLogo(code: code, networkUrl: logoUrl, size: 36),
       ],
     );
   }
-}
-
-class _Badge extends StatelessWidget {
-  const _Badge({required this.code});
-  final String code;
-  @override
-  Widget build(BuildContext context) => CircleAvatar(
-    radius: 18,
-    backgroundColor: AppTheme.border,
-    child: Text(
-      code,
-      style: const TextStyle(
-        fontSize: 10,
-        fontWeight: FontWeight.w900,
-        color: Color(0xFFF2F7F5),
-      ),
-    ),
-  );
 }
 
 class _StatusDot extends StatelessWidget {

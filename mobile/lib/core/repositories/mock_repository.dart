@@ -313,9 +313,17 @@ class MockGozamoRepository implements GozamoRepository {
 
   @override
   Future<Map<String, dynamic>> updateProfile({
+    String? displayName,
+    String? name,
+    String? about,
+    String? avatar,
     String? nip05,
     String? lud16,
   }) async => {
+    'display_name': displayName,
+    'name': name,
+    'about': about,
+    'avatar': avatar,
     'nip05': nip05,
     'lud16': lud16,
   };
@@ -371,8 +379,7 @@ class MockGozamoRepository implements GozamoRepository {
         isPayable: true,
         callback:
             'https://${cleanNip05.split('@').last}/lnurlp/${cleanNip05.split('@').first}/callback',
-        message:
-            'No lud16 set; resolved a valid LNURL-pay endpoint from your NIP-05 identifier.',
+        message: 'No lud16 set; resolved a valid LNURL-pay endpoint from your NIP-05 identifier.',
       );
     }
 
@@ -380,8 +387,7 @@ class MockGozamoRepository implements GozamoRepository {
       kind: PayoutRouteKind.manualFallback,
       source: 'Manual destination required',
       isPayable: false,
-      message:
-          'No payable Lightning Address or NIP-05 LNURL-pay endpoint found. Enter a Lightning Address (lud16), BOLT11 invoice, or optional Monero subaddress.',
+      message: 'No payable Lightning Address or NIP-05 LNURL-pay endpoint found. Enter a Lightning Address (lud16), BOLT11 invoice, or optional Monero subaddress.',
     );
   }
 

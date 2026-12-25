@@ -49,26 +49,28 @@ class RemoteGozamoRepository implements GozamoRepository {
 
   @override
   Future<Map<String, dynamic>> updateProfile({
+    String? displayName,
+    String? name,
+    String? about,
+    String? avatar,
     String? nip05,
     String? lud16,
   }) async {
-    final json = await client.post(
-      '/me',
-      body: {
-        '_method': 'PATCH',
-        'nip05': ?nip05,
-        'lud16': ?lud16,
-      },
-    );
+    final body = <String, dynamic>{
+      'display_name': ?displayName,
+      'name': ?name,
+      'about': ?about,
+      'avatar': ?avatar,
+      'nip05': ?nip05,
+      'lud16': ?lud16,
+    };
+    final json = await client.patch('/me', body: body);
     return Map<String, dynamic>.from(json['user'] as Map);
   }
 
   @override
   Future<Nip05VerificationResult> verifyNip05(String nip05) async {
-    final json = await client.post(
-      '/me/nip05/verify',
-      body: {'nip05': nip05},
-    );
+    final json = await client.post('/me/nip05/verify', body: {'nip05': nip05});
     final rawStatus = json['status']?.toString() ?? 'failed';
     final status = rawStatus == 'verified'
         ? Nip05Status.verified
@@ -173,6 +175,8 @@ class RemoteGozamoRepository implements GozamoRepository {
       away: json['away_team'] as String? ?? 'Away',
       homeCode: json['home_code'] as String? ?? 'HOM',
       awayCode: json['away_code'] as String? ?? 'AWA',
+      homeLogoUrl: json['home_logo_url']?.toString(),
+      awayLogoUrl: json['away_logo_url']?.toString(),
       kickoff: kickoffLabel,
       status: status,
       weight: (json['base_weight'] as num?)?.toDouble() ?? 1.0,
@@ -321,6 +325,7 @@ class RemoteGozamoRepository implements GozamoRepository {
         name: name,
         shortName: shortName,
         teamTag: shortName,
+        logoUrl: map['logo_url']?.toString(),
         members: (map['members_count'] as num?)?.toInt() ?? 0,
         accent: (map['accent_color'] as num?)?.toInt() ?? 0xFF35D07F,
         isJoined: map['is_joined'] == true,

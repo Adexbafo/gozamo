@@ -9,6 +9,7 @@ import 'package:mobile/core/state/app_state.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/utils/formatters.dart';
 import 'package:mobile/core/widgets/shared_widgets.dart';
+import 'package:mobile/core/widgets/team_logo.dart';
 import 'package:mobile/features/about/help_about_page.dart';
 import 'package:mobile/main.dart';
 
@@ -20,6 +21,65 @@ class UnauthorizedClaimsRepository extends MockGozamoRepository {
 }
 
 void main() {
+  testWidgets('Edit profile sheet validates avatar URLs', (tester) async {
+    await tester.pumpWidget(const GoZaMoApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Edit profile'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit profile'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Avatar URL'),
+      'javascript:alert(1)',
+    );
+    await tester.tap(find.text('Save profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Only https:// URLs are allowed.'), findsOneWidget);
+  });
+
+  testWidgets('Tor status is honestly labelled as simulated', (tester) async {
+    await tester.pumpWidget(const GoZaMoApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Tor relay routing'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Tor routing requested · health unverified (simulated)'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('3 hops active'), findsNothing);
+  });
+
+  testWidgets('TeamLogo falls back to a monogram for invalid URLs', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: const Scaffold(
+          body: TeamLogo(
+            code: 'MC',
+            networkUrl: 'javascript:alert(1)',
+            size: 44,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('MC'), findsOneWidget);
+  });
+
   testWidgets('Amber signer tile is labelled and disabled off Android', (
     tester,
   ) async {
@@ -291,6 +351,9 @@ void main() {
       // Reveal key toggles label to Hide
       await tester.tap(find.text('Reveal'));
       await tester.pumpAndSettle();
+      expect(find.text('Confirm secret key access'), findsOneWidget);
+      await tester.tap(find.text('Reveal / copy'));
+      await tester.pumpAndSettle();
       expect(find.text('Hide'), findsOneWidget);
 
       // Check explicit confirmation
@@ -516,60 +579,64 @@ void main() {
     },
   );
 
-  testWidgets('Profile displays NIP-05 unverified, verified, and failed badges',
-      (tester) async {
-    final state = AppState();
-    addTearDown(state.dispose);
+  testWidgets(
+    'Profile displays NIP-05 unverified, verified, and failed badges',
+    (tester) async {
+      final state = AppState();
+      addTearDown(state.dispose);
 
-    await tester.pumpWidget(GoZaMoApp(state: state));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(GoZaMoApp(state: state));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Profile'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('you@gozamo.social'), findsOneWidget);
-    expect(find.text('NIP-05 UNVERIFIED'), findsOneWidget);
+      expect(find.text('you@gozamo.social'), findsOneWidget);
+      expect(find.text('NIP-05 UNVERIFIED'), findsOneWidget);
 
-    state.setNip05Status(Nip05Status.verified);
-    await tester.pumpAndSettle();
-    expect(find.text('NIP-05 VERIFIED'), findsOneWidget);
+      state.setNip05Status(Nip05Status.verified);
+      await tester.pumpAndSettle();
+      expect(find.text('NIP-05 VERIFIED'), findsOneWidget);
 
-    state.setNip05Status(
-      Nip05Status.failed,
-      error: 'Pubkey mismatch in nostr.json.',
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('NIP-05 FAILED'), findsOneWidget);
-    expect(find.text('Pubkey mismatch in nostr.json.'), findsOneWidget);
-  });
+      state.setNip05Status(
+        Nip05Status.failed,
+        error: 'Pubkey mismatch in nostr.json.',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('NIP-05 FAILED'), findsOneWidget);
+      expect(find.text('Pubkey mismatch in nostr.json.'), findsOneWidget);
+    },
+  );
 
-  testWidgets('Claim sheet previews explicit lud16 destination before confirming',
-      (tester) async {
-    tester.view.physicalSize = const Size(1280, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'Claim sheet previews explicit lud16 destination before confirming',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    final state = AppState();
-    state.setLud16('payme@wallet.example');
-    addTearDown(state.dispose);
+      final state = AppState();
+      state.setLud16('payme@wallet.example');
+      addTearDown(state.dispose);
 
-    await tester.pumpWidget(GoZaMoApp(state: state));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(GoZaMoApp(state: state));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Claims'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Claims'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Stuttgart vs Leverkusen'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Stuttgart vs Leverkusen'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('LUD16 ADDRESS'), findsOneWidget);
-    expect(find.text('payme@wallet.example'), findsOneWidget);
+      expect(find.text('LUD16 ADDRESS'), findsOneWidget);
+      expect(find.text('payme@wallet.example'), findsOneWidget);
 
-    await tester.tap(find.textContaining('Review claim (3,144 sats)'));
-    await tester.pumpAndSettle();
-    expect(find.text('CONFIRM PAYOUT DESTINATION'), findsOneWidget);
-    expect(find.text('Confirm & claim'), findsOneWidget);
-  });
+      await tester.tap(find.textContaining('Review claim (3,144 sats)'));
+      await tester.pumpAndSettle();
+      expect(find.text('CONFIRM PAYOUT DESTINATION'), findsOneWidget);
+      expect(find.text('Confirm & claim'), findsOneWidget);
+    },
+  );
 
   test('Formatter and validator unit checks', () {
     expect(formatSats(2400), '2,400 sats');

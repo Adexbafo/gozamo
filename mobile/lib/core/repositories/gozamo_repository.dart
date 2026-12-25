@@ -58,7 +58,14 @@ abstract class GozamoRepository {
     String? npub,
   });
   Future<Map<String, dynamic>> getMe();
-  Future<Map<String, dynamic>> updateProfile({String? nip05, String? lud16});
+  Future<Map<String, dynamic>> updateProfile({
+    String? displayName,
+    String? name,
+    String? about,
+    String? avatar,
+    String? nip05,
+    String? lud16,
+  });
   Future<Nip05VerificationResult> verifyNip05(String nip05);
   Future<PayoutRoutePreview> resolvePayoutRoute({String? lud16, String? nip05});
 

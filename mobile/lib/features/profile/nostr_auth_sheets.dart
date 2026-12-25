@@ -7,6 +7,30 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/shared_widgets.dart';
 
+Future<bool> _confirmNsecAccess(BuildContext context) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Confirm secret key access'),
+      content: const Text(
+        'Your nsec can control this Nostr identity. Confirm that you intentionally want to reveal or copy it.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('Reveal / copy'),
+        ),
+      ],
+    ),
+  );
+  return confirmed == true;
+}
+
 /// Tightened Sign Up flow:
 /// nsec generation -> masked display -> explicit "I backed this up" checkbox -> continue.
 Future<void> showNostrSignUpSheet(BuildContext context) {
@@ -82,6 +106,8 @@ class _SignUpSheetState extends State<_SignUpSheet> {
   }
 
   Future<void> _copyKey() async {
+    if (!await _confirmNsecAccess(context)) return;
+    if (!mounted) return;
     await copyWithFeedback(
       context,
       _nsec,
@@ -232,7 +258,11 @@ class _SignUpSheetState extends State<_SignUpSheet> {
               masked: true,
               revealed: _revealed,
               copied: _copied,
-              onToggleReveal: () => setState(() => _revealed = !_revealed),
+              onToggleReveal: () async {
+                if (!await _confirmNsecAccess(context)) return;
+                if (!mounted) return;
+                setState(() => _revealed = !_revealed);
+              },
               onCopy: _copyKey,
             ),
             const SizedBox(height: 12),
@@ -332,14 +362,21 @@ class _BackupKeySheetState extends State<_BackupKeySheet> {
             masked: true,
             revealed: _revealed,
             copied: _copied,
-            onToggleReveal: () => setState(() => _revealed = !_revealed),
+            onToggleReveal: () async {
+              if (!await _confirmNsecAccess(context)) return;
+              if (!mounted) return;
+              setState(() => _revealed = !_revealed);
+            },
             onCopy: () async {
+              final sheetContext = context;
+              if (!await _confirmNsecAccess(sheetContext)) return;
+              if (!sheetContext.mounted) return;
               await copyWithFeedback(
-                context,
+                sheetContext,
                 _mockNsec,
                 message: 'Secret key copied — store offline',
               );
-              if (!mounted) return;
+              if (!sheetContext.mounted) return;
               setState(() => _copied = true);
             },
           ),
@@ -588,7 +625,13 @@ class _SignInSheetState extends State<_SignInSheet> {
                         : Icons.visibility_off_outlined,
                     size: 19,
                   ),
-                  onPressed: () => setState(() => _obscureNsec = !_obscureNsec),
+                  onPressed: () async {
+                    if (_obscureNsec && !await _confirmNsecAccess(context)) {
+                      return;
+                    }
+                    if (!mounted) return;
+                    setState(() => _obscureNsec = !_obscureNsec);
+                  },
                 ),
               ),
             ),

@@ -44,6 +44,10 @@ class AppState extends ChangeNotifier {
   String? _nip05Error;
   bool _nip05Verifying = false;
   String _lud16 = '';
+  String _displayName = 'GoZaMo';
+  String _name = 'gozamo';
+  String _about = '';
+  String _avatarUrl = '';
   int _tabIndex = 0;
 
   List<PredictionClaim> _claims = [];
@@ -62,6 +66,10 @@ class AppState extends ChangeNotifier {
   String? get nip05Error => _nip05Error;
   bool get nip05Verifying => _nip05Verifying;
   String get lud16 => _lud16;
+  String get displayName => _displayName;
+  String get name => _name;
+  String get about => _about;
+  String get avatarUrl => _avatarUrl;
   int get tabIndex => _tabIndex;
   String? get nwcUri => _nwcUri;
   bool get hasNwcConnection => _nwcUri != null && _nwcUri!.isNotEmpty;
@@ -169,6 +177,13 @@ class AppState extends ChangeNotifier {
 
   void setLocked(bool value) {
     if (_isLocked == value) return;
+    if (value) {
+      _nwcUri = null;
+      _moneroSubaddress = '';
+      _lud16 = '';
+      _claims = [];
+      _claimsLoaded = false;
+    }
     _isLocked = value;
     notifyListeners();
   }
@@ -220,6 +235,37 @@ class AppState extends ChangeNotifier {
     final normalized = value.trim().toLowerCase();
     if (_lud16 == normalized) return;
     _lud16 = normalized;
+    notifyListeners();
+  }
+
+  Future<void> updateProfile({
+    required String displayName,
+    required String name,
+    required String about,
+    required String avatar,
+    required String nip05,
+    required String lud16,
+  }) async {
+    final result = await _claimsRepository.updateProfile(
+      displayName: displayName,
+      name: name,
+      about: about,
+      avatar: avatar,
+      nip05: nip05,
+      lud16: lud16,
+    );
+    _displayName = result['display_name']?.toString() ?? displayName.trim();
+    _name = result['name']?.toString() ?? name.trim();
+    _about = result['about']?.toString() ?? about.trim();
+    _avatarUrl = result['avatar']?.toString() ?? avatar.trim();
+    _nip05 =
+        result['nip05']?.toString().trim().toLowerCase() ??
+        nip05.trim().toLowerCase();
+    _lud16 =
+        result['lud16']?.toString().trim().toLowerCase() ??
+        lud16.trim().toLowerCase();
+    _nip05Status = Nip05Status.unverified;
+    _nip05Error = null;
     notifyListeners();
   }
 
